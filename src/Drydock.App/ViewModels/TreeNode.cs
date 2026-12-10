@@ -14,6 +14,9 @@ public sealed class TreeNode(string label, IReadOnlyList<TreeNode> children, Inv
     public InventoryView? Inventory { get; } = inventory;
     public bool HasPending { get; } = hasPending;
 
+    /// <summary>Player and owner ids on object lines, kept out of the label.</summary>
+    public string? ToolTip { get; init; }
+
     bool _isExpanded;
     public bool IsExpanded
     {
@@ -34,10 +37,10 @@ public static class TreeBuilder
         var result = new List<TreeNode>();
         foreach (var o in objects)
         {
-            if (!showAll && !o.Yours)
+            if (!showAll && !o.Visible)
                 continue;
-            var inventories = o.Inventories.Where(i => showAll || o.IsPlayer || i.Rows.Count > 0).ToList();
-            bool objectMatches = Matches(o.Name) || (o.IsPlayer && Matches("Player"));
+            var inventories = o.Inventories.Where(i => showAll || o.PlayerNumber != null || o.IsPlayer || i.Rows.Count > 0).ToList();
+            bool objectMatches = Matches(o.Name) || ((o.IsPlayer || o.PlayerNumber != null) && Matches(Label(o)));
             var children = new List<TreeNode>();
             foreach (var block in inventories.GroupBy(i => i.Block))
             {
@@ -59,12 +62,16 @@ public static class TreeBuilder
                         o.Inventories.Where(i => i.Block == block.Key).ToList()));
             }
             if (children.Count > 0)
-                result.Add(Branch(Label(o), children, filtering || o.IsPlayer || expanded?.Contains(Label(o)) == true));
+                result.Add(Branch(Label(o), children, filtering || o.IsPlayer || expanded?.Contains(Label(o)) == true, toolTip: o.Ids));
         }
         return result;
     }
 
-    static string Label(ObjectView o) => o.IsPlayer ? "Player" : $"{o.Name} ({o.Kind.ToString().ToLowerInvariant()})";
+    static string Label(ObjectView o) =>
+        o.IsPlayer ? "Player"
+        : o.PlayerNumber is { } n ? $"Player {n}"
+        : o.Owner is { } owner ? $"{o.Name} ({o.Kind.ToString().ToLowerInvariant()}, {owner})"
+        : $"{o.Name} ({o.Kind.ToString().ToLowerInvariant()})";
 
     /// <summary>Keys ("Aquila (ship)", "Aquila (ship)/Smelter") of the open branches, to keep them open across rebuilds.</summary>
     public static ISet<string> ExpandedKeys(IEnumerable<TreeNode> roots) =>
@@ -75,6 +82,6 @@ public static class TreeBuilder
     static TreeNode Leaf(string label, InventoryView inventory, ISet<int> pending) =>
         new(label, [], inventory, pending.Contains(inventory.Index));
 
-    static TreeNode Branch(string label, IReadOnlyList<TreeNode> children, bool expanded, IReadOnlyList<InventoryView>? inventories = null) =>
-        new(label, children, null, children.Any(c => c.HasPending), inventories ?? []) { IsExpanded = expanded };
+    static TreeNode Branch(string label, IReadOnlyList<TreeNode> children, bool expanded, IReadOnlyList<InventoryView>? inventories = null, string? toolTip = null) =>
+        new(label, children, null, children.Any(c => c.HasPending), inventories ?? []) { IsExpanded = expanded, ToolTip = toolTip };
 }

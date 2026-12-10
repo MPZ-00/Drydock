@@ -118,4 +118,30 @@ public class TreeBuilderTests
         IReadOnlyList<ObjectView> world = [Player, Aquila with { Yours = false }];
         Assert.Equal(["Player"], TreeBuilder.Build(world, false, "", new HashSet<int>()).Select(n => n.Label));
     }
+
+    [Fact]
+    public void Other_player_shows_with_all_slots_under_its_number()
+    {
+        var friend = new ObjectView("player2", ObjectKind.Character, false, false,
+            [Inv(null, "main", rows: 0), Inv(null, "consumables", rows: 0)], PlayerNumber: 2, Ids: "Identity 7\nUser u");
+        var node = TreeBuilder.Build([Player, friend], false, "", new HashSet<int>())[1];
+        Assert.Equal("Player 2", node.Label);
+        Assert.Equal(2, node.Children.Count);
+        Assert.Equal("Identity 7\nUser u", node.ToolTip);
+        Assert.False(node.IsExpanded);
+    }
+
+    [Fact]
+    public void Grid_of_another_player_is_shown_and_labeled()
+    {
+        var ship = new ObjectView("Aquila", ObjectKind.Ship, false, false, [Inv("Cargo", "main")], Owner: "Player 2");
+        Assert.Equal("Aquila (ship, Player 2)", TreeBuilder.Build([ship], false, "", new HashSet<int>()).Single().Label);
+    }
+
+    [Fact]
+    public void Filter_finds_another_player_by_number()
+    {
+        var friend = new ObjectView("player2", ObjectKind.Character, false, false, [Inv(null, "main")], PlayerNumber: 2);
+        Assert.Equal(["Player 2"], TreeBuilder.Build([Player, friend], false, "player 2", new HashSet<int>()).Select(n => n.Label));
+    }
 }
