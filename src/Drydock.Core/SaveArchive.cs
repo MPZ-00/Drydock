@@ -55,13 +55,29 @@ public sealed class SaveArchive
         return new SaveArchive(path, file, header, model, buffer, ParseMain(context, model, header, buffer, path));
     }
 
-    static SerializedField ParseMain(SerializationContext context, ReflectedTypeModel model, ArchiveHeader header, byte[] buffer, string path)
+    /// <summary>The main chunk's fields even where parts of it fail to parse. Callers check HasError on what they use.</summary>
+    public static SerializedField ReadRoot(string path)
+    {
+        VRageRuntime.EnsureInitialized();
+        var file = VrbFile.Load(path);
+        using var stream = new MemoryStream(file.Data, writable: false);
+        using var context = new SerializationContext(stream, System.IO.Path.GetFileName(path));
+        var parser = new BinaryArchiveParser(context);
+        var header = parser.ReadHeader();
+        var model = parser.ReadReflectionTypeTable(in header);
+        var main = header.MainChunk;
+        var buffer = new byte[main.UncompressedSize];
+        parser.ReadChunk(in main, buffer, "[Main]");
+        return ParseMain(context, model, header, buffer, path, allowErrors: true);
+    }
+
+    static SerializedField ParseMain(SerializationContext context, ReflectedTypeModel model, ArchiveHeader header, byte[] buffer, string path, bool allowErrors = false)
     {
         var main = header.MainChunk;
         var rootSchema = model.GetEntry(main.RootType)
             ?? throw new InvalidDataException($"{path}: main chunk root type is missing from the type table.");
         var root = new ReflectionBinaryParser(context, new VRageBinaryReader(buffer), model, rootSchema, "[Main]", main.DeltaEncoded).Parse();
-        if (root.HasError)
+        if (root.HasError && !allowErrors)
             throw new InvalidDataException($"{path}: parsed with errors, the save layout is not understood.");
         return root;
     }
