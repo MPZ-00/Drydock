@@ -7,7 +7,13 @@ public sealed partial class World
     public SaveArchive Archive { get; }
     public GameContent Content { get; }
     public IReadOnlyList<Inventory> Inventories { get; }
-    public int? PlayerOwner { get; }
+    public PlayerList Players { get; }
+
+    /// <summary>The host's identity, which also owns the host's grids. Null when the save names no host.</summary>
+    public long? Host => Players.Host;
+
+    /// <summary>The session components couldn't be read, so the players were guessed from the characters.</summary>
+    public bool PlayersGuessed { get; private init; }
 
     /// <summary>The save file's size and write time when it was read, to notice the game saving over it.</summary>
     public long LoadedLength { get; }
@@ -15,13 +21,15 @@ public sealed partial class World
 
     readonly Dictionary<Inventory, string> _blockLabels;
 
-    World(string path, SaveArchive archive, GameContent content, int? playerOwner, long length, DateTime writeTime)
+    World(string path, SaveArchive archive, GameContent content, PlayerList? players, long length, DateTime writeTime)
     {
         Path = path;
         Archive = archive;
         Content = content;
         Inventories = Inventory.FindAll(archive);
-        PlayerOwner = playerOwner;
+        PlayersGuessed = players == null;
+        Players = players ?? PlayerList.Guess(Inventories.Select(i => i.Object).Where(o => o.IsPlayer).Distinct(ReferenceEqualityComparer.Instance)
+            .Cast<WorldObject>().Select(o => o.OwnerId).ToList());
         LoadedLength = length;
         LoadedWriteTimeUtc = writeTime;
         _blockLabels = Label(content, Inventories);
@@ -30,8 +38,8 @@ public sealed partial class World
     /// <summary>Wraps an archive already read from <paramref name="path"/>. <paramref name="loadedFile"/> must be refreshed before reading.</summary>
     public static World From(string path, SaveArchive archive, GameContent content, FileInfo loadedFile)
     {
-        var inventories = Inventory.FindAll(archive);
-        return new World(path, archive, content, Inventory.PlayerOwnerId(inventories), loadedFile.Length, loadedFile.LastWriteTimeUtc);
+        var players = PlayerList.Read(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!);
+        return new World(path, archive, content, players, loadedFile.Length, loadedFile.LastWriteTimeUtc);
     }
 
     public static World Load(string savePath, GameContent content)
@@ -43,7 +51,7 @@ public sealed partial class World
 
     /// <summary>The same save after an edit. Inventory indices stay the same since edits never add or remove inventories.</summary>
     public World WithArchive(SaveArchive edited) =>
-        new(Path, edited, Content, PlayerOwner, LoadedLength, LoadedWriteTimeUtc);
+        new(Path, edited, Content, Players, LoadedLength, LoadedWriteTimeUtc) { PlayersGuessed = PlayersGuessed };
 
     /// <summary>Whether something, usually the game, wrote the save file after it was loaded.</summary>
     public bool ChangedOnDisk()
@@ -52,7 +60,8 @@ public sealed partial class World
         return !file.Exists || file.Length != LoadedLength || file.LastWriteTimeUtc != LoadedWriteTimeUtc;
     }
 
-    internal World WithoutOwner() => new(Path, Archive, Content, null, LoadedLength, LoadedWriteTimeUtc);
+    internal World WithoutOwner() =>
+        new(Path, Archive, Content, new PlayerList(Players.Players.Select(p => p with { IsHost = false }).ToList(), null), LoadedLength, LoadedWriteTimeUtc);
 
     // grid positions survive the game saving, walk order does not
     static Dictionary<Inventory, string> Label(GameContent content, IReadOnlyList<Inventory> inventories)
@@ -74,7 +83,20 @@ public sealed partial class World
     /// <summary>The block's name as shown and typed, numbered where one object has several blocks of that name. Empty without a block.</summary>
     public string BlockLabel(Inventory inv) => _blockLabels.GetValueOrDefault(inv, "");
 
-    public string ObjectName(WorldObject o) => o.IsPlayer ? "player" : Content.Localize(o.Name);
+    /// <summary>The player a character belongs to, null for NPCs, grids and characters of no known player.</summary>
+    public PlayerInfo? PlayerOf(WorldObject o) => o.IsPlayer ? Players.Find(o.OwnerId) : null;
+
+    public bool IsHost(WorldObject o) => Host != null && PlayerOf(o)?.Identity == Host;
+
+    /// <summary>"Player 2" for a grid of a player other than the host, null otherwise.</summary>
+    public string? OwnerLabel(WorldObject o) =>
+        o.Kind != ObjectKind.Character && Players.Find(o.OwnerId) is { } p && !(p.IsHost && Host != null) ? $"Player {p.Number}" : null;
+
+    public string ObjectName(WorldObject o) =>
+        IsHost(o) ? "player"
+        : PlayerOf(o) is { } p ? $"player{p.Number}"
+        : o.IsPlayer ? "Character"
+        : Content.Localize(o.Name);
 
     /// <summary>How to name an inventory: player, player:datapads, Aquila/Cargo Container.</summary>
     public string Ref(Inventory inv)
@@ -87,7 +109,7 @@ public sealed partial class World
     }
 
     public bool IsYours(WorldObject o) =>
-        o.IsPlayer || (PlayerOwner != null && o.OwnerId == PlayerOwner && o.Kind != ObjectKind.Character);
+        IsHost(o) || (Host != null && o.OwnerId == Host && o.Kind != ObjectKind.Character);
 
     public InventoryRules? Rules(Inventory inv) => Content.Rules(inv.Composite, inv.Slot);
 

@@ -12,7 +12,8 @@ public sealed record ItemStack(Guid Definition, SerializedField Field)
 public enum ObjectKind { Character, Ship, Station, Other }
 
 /// <summary>A top-level entity of the world that holds inventories. <see cref="Name"/> is raw, it may hold {Loc:...} placeholders.</summary>
-public sealed record WorldObject(ObjectKind Kind, string Name, int? OwnerId, bool IsPlayer = false);
+/// <param name="IsPlayer">A character that isn't an NPC. Which player it belongs to is up to <see cref="World.PlayerOf"/>.</param>
+public sealed record WorldObject(ObjectKind Kind, string Name, long? OwnerId, bool IsPlayer = false);
 
 /// <summary>A block's position on its grid in meters. Stays put as long as the block does.</summary>
 public readonly record struct BlockPosition(double X, double Y, double Z);
@@ -39,10 +40,6 @@ public sealed record Inventory(
 
     // spawner templates and blueprint previews, not things that exist in the world
     static readonly HashSet<string> SkippedSubtrees = ["Encounters", "ProjectionData"];
-
-    /// <summary>The owner id of the player's character, which is also the owner id of the player's grids.</summary>
-    public static int? PlayerOwnerId(IEnumerable<Inventory> inventories) =>
-        inventories.FirstOrDefault(i => i.Object.IsPlayer)?.Object.OwnerId;
 
     public static IReadOnlyList<Inventory> FindAll(SaveArchive archive)
     {
@@ -116,7 +113,8 @@ public sealed record Inventory(
     static WorldObject DescribeObject(SerializedField entity)
     {
         string? gridName = null;
-        int? motion = null, owner = null;
+        int? motion = null;
+        long? owner = null;
         bool npc = false;
         foreach (var component in Components(entity))
         {
@@ -128,7 +126,7 @@ public sealed record Inventory(
             else if (type.EndsWith(".GridPhysicsObjectBuilder", StringComparison.Ordinal))
                 motion = Convert.ToInt32(component.Member("MotionType")?.Value ?? -1);
             else if (type.EndsWith(".OwnershipObjectBuilder", StringComparison.Ordinal))
-                owner = component.Member("Owner")?.Member("_id")?.Value is IConvertible id ? Convert.ToInt32(id) : null;
+                owner = component.Member("Owner")?.Member("_id")?.Value is IConvertible id ? Convert.ToInt64(id) : null;
         }
         var debugName = DebugName(entity);
         if (gridName != null)

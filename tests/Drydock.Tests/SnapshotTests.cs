@@ -43,4 +43,15 @@ public class SnapshotTests
         Assert.All(objects.Where(o => o.Yours), o => Assert.True(o.IsPlayer));
         Assert.Contains(objects, o => !o.Yours);
     }
+
+    [MpSaveFact]
+    public void Other_player_follows_the_host_and_is_visible()
+    {
+        var objects = Snapshot.Of(World.Load(TestGame.MpSavePath!, GameContent.Load(GameInstall.RootDir)));
+        Assert.True(objects[0].IsPlayer);
+        Assert.Equal(2, objects[1].PlayerNumber);
+        Assert.True(objects[1].Visible);
+        Assert.False(objects[1].Yours);
+        Assert.NotNull(objects[1].Ids);
+    }
 }

@@ -22,7 +22,10 @@ static class Commands
         file.Refresh();
         var archive = Status.Step("Reading save", () => SaveArchive.Load(path));
         var content = Status.Step("Reading game content", () => GameContent.Load(GameInstall.RootDir));
-        return World.From(path, archive, content, file);
+        var world = World.From(path, archive, content, file);
+        if (world.PlayersGuessed)
+            Console.Error.WriteLine("Couldn't read the player list, guessed it from the characters.");
+        return world;
     }
 
     public static void Items(string? query)
@@ -34,12 +37,12 @@ static class Commands
         Console.WriteLine($"{items.Count} items");
     }
 
-    static string Kind(World w, WorldObject o) => o switch
-    {
-        { IsPlayer: true } => "Player",
-        { Kind: ObjectKind.Character } => "Character",
-        _ => o.Kind + (w.IsYours(o) ? "" : " (not yours)"),
-    };
+    static string Kind(World w, WorldObject o) =>
+        w.IsHost(o) ? "Player"
+        : w.PlayerOf(o) is { } p ? $"Player {p.Number}"
+        : o.Kind == ObjectKind.Character ? "Character"
+        : w.OwnerLabel(o) is { } owner ? $"{o.Kind} ({owner})"
+        : o.Kind + (w.IsYours(o) ? "" : " (not yours)");
 
     public static void Inventories(string save, string? target, bool all)
     {
@@ -57,14 +60,15 @@ static class Commands
         var numbered = w.Inventories.Select((inv, n) => (inv, n));
         var groups = numbered.GroupBy(x => x.inv.Object, ReferenceEqualityComparer.Instance)
             .Select(g => (Object: (WorldObject)g.Key!, Items: g.ToList()))
-            .Where(g => all || w.IsYours(g.Object))
-            .OrderByDescending(g => g.Object.IsPlayer)
+            .Where(g => all || w.IsYours(g.Object) || w.PlayerOf(g.Object) != null || w.OwnerLabel(g.Object) != null)
+            .OrderByDescending(g => w.IsHost(g.Object))
+            .ThenBy(g => w.PlayerOf(g.Object)?.Number ?? int.MaxValue)
             .ThenBy(g => g.Object.Kind)
             .ThenBy(g => w.ObjectName(g.Object), StringComparer.OrdinalIgnoreCase);
         int hidden = 0;
         foreach (var g in groups)
         {
-            var shown = g.Items.Where(x => all || x.inv.Items.Count > 0 || g.Object.IsPlayer).ToList();
+            var shown = g.Items.Where(x => all || x.inv.Items.Count > 0 || w.PlayerOf(g.Object) != null).ToList();
             hidden += g.Items.Count - shown.Count;
             if (shown.Count == 0)
                 continue;

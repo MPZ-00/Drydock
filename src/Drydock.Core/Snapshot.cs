@@ -4,7 +4,16 @@ using System.Runtime.CompilerServices;
 
 namespace Drydock.Core;
 
-public sealed record ObjectView(string Name, ObjectKind Kind, bool IsPlayer, bool Yours, IReadOnlyList<InventoryView> Inventories);
+/// <param name="IsPlayer">The host's character.</param>
+/// <param name="PlayerNumber">Set on every player's character, 1 for a host.</param>
+/// <param name="Owner">"Player 2" on a grid of a player other than the host.</param>
+/// <param name="Ids">Identity and user ids for a tooltip.</param>
+public sealed record ObjectView(string Name, ObjectKind Kind, bool IsPlayer, bool Yours, IReadOnlyList<InventoryView> Inventories,
+    int? PlayerNumber = null, string? Owner = null, string? Ids = null)
+{
+    /// <summary>Shown without show all: yours, any player, or another player's grid.</summary>
+    public bool Visible => Yours || PlayerNumber != null || Owner != null;
+}
 
 /// <param name="Block">The block label, null on characters.</param>
 public sealed record InventoryView(
@@ -23,13 +32,21 @@ public static class Snapshot
             .Select(g =>
             {
                 var o = (WorldObject)g.Key!;
-                return new ObjectView(world.ObjectName(o), o.Kind, o.IsPlayer, world.IsYours(o),
-                    g.Select(x => View(world, x.inv, x.index)).ToList());
+                var player = world.PlayerOf(o);
+                return new ObjectView(world.ObjectName(o), o.Kind, world.IsHost(o), world.IsYours(o),
+                    g.Select(x => View(world, x.inv, x.index)).ToList(),
+                    player?.Number, world.OwnerLabel(o), Ids(player, o));
             })
             .OrderByDescending(o => o.IsPlayer)
+            .ThenBy(o => o.PlayerNumber ?? int.MaxValue)
             .ThenBy(o => o.Kind)
             .ThenBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    static string? Ids(PlayerInfo? player, WorldObject o) =>
+        player != null ? $"Identity {player.Identity}\nUser {player.User ?? "unknown"}"
+        : o.Kind != ObjectKind.Character && o.OwnerId != null ? $"Owner identity {o.OwnerId}"
+        : null;
 
     static InventoryView View(World world, Inventory inv, int index)
     {

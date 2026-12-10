@@ -12,7 +12,7 @@ public class SaveEditorTests
     public void Preview_matches_build()
     {
         var w = W;
-        var player = w.Inventories.First(i => i.Object.IsPlayer && i.Items.Count > 0);
+        var player = w.Inventories.First(i => w.IsHost(i.Object) && i.Items.Count > 0);
         var first = player.Items[0];
         var editor = new SaveEditor(w.Archive, w.Content.Items);
         editor.SetTotal(player, first.Definition, player.Items.Where(s => s.Definition == first.Definition).Sum(editor.CurrentAmount) + 1);
@@ -49,7 +49,7 @@ public class SaveEditorTests
     {
         var w = W;
         var cell = w.Content.Items.Search("Power Cell").First(i => i.Name == "Power Cell");
-        var player = w.Inventories.First(i => i.Object.IsPlayer && w.Content.SlotName(i.Slot) == "main");
+        var player = w.Inventories.First(i => w.IsHost(i.Object) && w.Content.SlotName(i.Slot) == "main");
         int index = w.Inventories.ToList().IndexOf(player);
         var editor = new SaveEditor(w.Archive, w.Content.Items);
         editor.AddStacks(player, cell.Guid, 1, ItemCodec.Stack(cell.Guid, 1));

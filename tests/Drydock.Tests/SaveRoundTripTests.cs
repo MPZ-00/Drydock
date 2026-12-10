@@ -45,9 +45,10 @@ public class SaveRoundTripTests
     public void Edits_land_where_intended()
     {
         var archive = Save.Value;
-        var inventory = Inventory.FindAll(archive).First(i => i.Items.Count >= 2);
-        var before = inventory.Items;
         var newItem = Guid.Parse("cb651320-76fb-413d-bdde-c46f35b7180d"); // iron ore
+        // adding iron tops up an iron stack, which must not be one of the two edited ones
+        var inventory = Inventory.FindAll(archive).First(i => i.Items.Count >= 2 && i.Items.Take(2).All(s => s.Definition != newItem));
+        var before = inventory.Items;
         var editor = new SaveEditor(archive);
         editor.SetAmount(before[0], 123.5m);
         editor.Remove(inventory, before[1]);
@@ -93,7 +94,7 @@ public class SaveRoundTripTests
     {
         var inventories = Inventory.FindAll(Save.Value);
         Assert.Contains(inventories, i => i.Object.IsPlayer && Content.Value.SlotName(i.Slot) == "main");
-        Assert.NotNull(Inventory.PlayerOwnerId(inventories));
+        Assert.Contains(inventories, i => i.Object.IsPlayer && i.Object.OwnerId != null);
         Assert.Contains(inventories, i => i.Object.Kind is ObjectKind.Ship or ObjectKind.Station && i.Block != null);
     }
 
@@ -101,7 +102,8 @@ public class SaveRoundTripTests
     public void Player_slots_accept_what_the_game_allows()
     {
         var content = Content.Value;
-        var player = Inventory.FindAll(Save.Value).Where(i => i.Object.IsPlayer).ToList();
+        var characters = Inventory.FindAll(Save.Value).Where(i => i.Object.IsPlayer).ToList();
+        var player = characters.Where(i => ReferenceEquals(i.Object, characters[0].Object)).ToList();
         var main = player.Single(i => content.SlotName(i.Slot) == "main");
         var consumables = player.Single(i => content.SlotName(i.Slot) == "consumables");
         var medikit = content.Items.Search("Medikit").Single();
