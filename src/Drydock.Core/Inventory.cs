@@ -12,10 +12,7 @@ public sealed record ItemStack(Guid Definition, SerializedField Field)
 public enum ObjectKind { Character, Ship, Station, Other }
 
 /// <summary>A top-level entity of the world that holds inventories. <see cref="Name"/> is raw, it may hold {Loc:...} placeholders.</summary>
-public sealed record WorldObject(ObjectKind Kind, string Name, int? OwnerId)
-{
-    public bool IsPlayer => Kind == ObjectKind.Character && Name == Inventory.PlayerCharacter;
-}
+public sealed record WorldObject(ObjectKind Kind, string Name, int? OwnerId, bool IsPlayer = false);
 
 /// <summary>A block's position on its grid in meters. Stays put as long as the block does.</summary>
 public readonly record struct BlockPosition(double X, double Y, double Z);
@@ -25,8 +22,6 @@ public readonly record struct BlockPosition(double X, double Y, double Z);
 public sealed record Inventory(
     WorldObject Object, string? Block, BlockPosition? Position, Guid? Composite, IReadOnlyList<string> Owners, Guid Slot, SerializedField Field)
 {
-    public const string PlayerCharacter = "CompositeCharacterServer";
-
     /// <summary>The chain of entity debug names down to this inventory.</summary>
     public string Owner => string.Join(" / ", Owners);
 
@@ -120,10 +115,13 @@ public sealed record Inventory(
     {
         string? gridName = null;
         int? motion = null, owner = null;
+        bool npc = false;
         foreach (var component in Components(entity))
         {
             var type = component.TypeName();
-            if (type.EndsWith(".CubeGridObjectBuilder", StringComparison.Ordinal))
+            if (type.EndsWith(".NPCObjectBuilder", StringComparison.Ordinal))
+                npc = true;
+            else if (type.EndsWith(".CubeGridObjectBuilder", StringComparison.Ordinal))
                 gridName = RawText(component.Member("DisplayName"));
             else if (type.EndsWith(".GridPhysicsObjectBuilder", StringComparison.Ordinal))
                 motion = Convert.ToInt32(component.Member("MotionType")?.Value ?? -1);
@@ -134,8 +132,9 @@ public sealed record Inventory(
         if (gridName != null)
             // motion type 0 is static, the game's stations
             return new WorldObject(motion == 0 ? ObjectKind.Station : ObjectKind.Ship, gridName, owner);
+        // the debug name was CompositeCharacterServer in older worlds and is Character in newer ones
         var kind = debugName.Contains("Character", StringComparison.Ordinal) ? ObjectKind.Character : ObjectKind.Other;
-        return new WorldObject(kind, debugName, owner);
+        return new WorldObject(kind, debugName, owner, IsPlayer: kind == ObjectKind.Character && !npc);
     }
 
     static string BlockName(SerializedField entity)
