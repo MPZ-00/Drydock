@@ -15,6 +15,8 @@ public sealed partial class BackupStore(string root, Func<bool>? gameRunning = n
 {
     // the save file's write time right after Drydock wrote it, so its own write doesn't count as the game saving
     const string WrittenMarker = "drydock-written.txt";
+    // saves in different folders can share a name, the path keeps their backups apart
+    const string SourceMarker = "drydock-source.txt";
     const string StampFormat = "yyyyMMdd-HHmmss";
 
     readonly Func<bool> _gameRunning = gameRunning ?? SaveWriter.GameRunning;
@@ -37,7 +39,8 @@ public sealed partial class BackupStore(string root, Func<bool>? gameRunning = n
         Directory.CreateDirectory(folder);
         foreach (var file in Directory.EnumerateFiles(saveDir))
             File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
-        return Read(folder, name)!;
+        File.WriteAllText(Path.Combine(folder, SourceMarker), Path.GetFullPath(saveDir));
+        return Read(folder, name, saveDir)!;
     }
 
     public void MarkWritten(Backup backup, string saveDir) =>
@@ -51,14 +54,15 @@ public sealed partial class BackupStore(string root, Func<bool>? gameRunning = n
             return [];
         var name = SaveName(saveDir);
         return Directory.EnumerateDirectories(Root)
-            .Select(d => Read(d, name))
+            .Select(d => Read(d, name, saveDir))
             .OfType<Backup>()
             .OrderByDescending(b => b.Taken)
             .ThenByDescending(b => b.Folder, StringComparer.Ordinal)
             .ToList();
     }
 
-    static Backup? Read(string folder, string saveName)
+    /// <summary>Null when the folder isn't a backup of this save. Backups from before the source marker match by name.</summary>
+    static Backup? Read(string folder, string saveName, string saveDir)
     {
         var dirName = Path.GetFileName(folder);
         if (!dirName.StartsWith(saveName + "-", StringComparison.OrdinalIgnoreCase))
@@ -66,8 +70,11 @@ public sealed partial class BackupStore(string root, Func<bool>? gameRunning = n
         var match = Stamp().Match(dirName[(saveName.Length + 1)..]);
         if (!match.Success || !DateTime.TryParseExact(match.Groups[1].Value, StampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var taken))
             return null;
+        var source = Path.Combine(folder, SourceMarker);
+        if (File.Exists(source) && !string.Equals(File.ReadAllText(source).Trim(), Path.GetFullPath(saveDir), StringComparison.OrdinalIgnoreCase))
+            return null;
         var files = Directory.EnumerateFiles(folder).Select(Path.GetFileName).OfType<string>()
-            .Where(f => f != WrittenMarker).ToList();
+            .Where(f => f is not (WrittenMarker or SourceMarker)).ToList();
         return new Backup(folder, saveName, taken, files);
     }
 

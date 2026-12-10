@@ -9,9 +9,9 @@ public sealed class BackupStoreTests : IDisposable
 
     public void Dispose() => Directory.Delete(_temp, recursive: true);
 
-    string MakeSave(string name = "My World")
+    string MakeSave(string name = "My World", string parent = "saves")
     {
-        var dir = Directory.CreateDirectory(Path.Combine(_temp, "saves", name)).FullName;
+        var dir = Directory.CreateDirectory(Path.Combine(_temp, parent, name)).FullName;
         File.WriteAllText(Path.Combine(dir, "savegame.vrb"), "save v1");
         File.WriteAllText(Path.Combine(dir, "snapshots.vrb"), "snap v1");
         File.WriteAllText(Path.Combine(dir, "thumb.jpg"), "thumb");
@@ -156,5 +156,42 @@ public sealed class BackupStoreTests : IDisposable
 
         File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddMinutes(1));
         Assert.True(world.ChangedOnDisk());
+    }
+
+    [Fact]
+    public void Same_named_saves_in_other_folders_keep_their_own_backups()
+    {
+        var a = MakeSave("World", "game");
+        var b = MakeSave("World", "extra");
+        var store = Store();
+        var ba = store.Create(a);
+        var bb = store.Create(b);
+        Assert.Equal([ba.Folder], store.For(a).Select(x => x.Folder));
+        Assert.Equal([bb.Folder], store.For(b).Select(x => x.Folder));
+        Assert.DoesNotContain("drydock-source.txt", ba.Files);
+    }
+
+    [Fact]
+    public void Old_backups_without_a_source_still_match_by_name()
+    {
+        var a = MakeSave("World", "game");
+        var b = MakeSave("World", "extra");
+        HandMade("World", new DateTime(2026, 1, 1), "savegame.vrb");
+        Assert.Single(Store().For(a));
+        Assert.Single(Store().For(b));
+    }
+
+    [Fact]
+    public void Prune_leaves_the_other_folders_backups_alone()
+    {
+        var a = MakeSave("World", "game");
+        var b = MakeSave("World", "extra");
+        var store = Store();
+        var kept = store.Create(b);
+        for (int i = 0; i < 3; i++)
+            store.Create(a);
+        store.Prune(a, keep: 1);
+        Assert.True(Directory.Exists(kept.Folder));
+        Assert.Single(store.For(a));
     }
 }
