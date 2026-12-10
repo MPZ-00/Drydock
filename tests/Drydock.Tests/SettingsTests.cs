@@ -33,6 +33,14 @@ public sealed class SettingsTests : IDisposable
         Assert.False(File.Exists(UserPath));
         Assert.Equal(new Settings("B", "Dark"), Settings.Load(UserPath, PortablePath));
     }
+
+    [Fact]
+    public void Save_folders_round_trip()
+    {
+        Assert.Empty(Settings.Load(UserPath, PortablePath).Folders);
+        new Settings(SaveFolders: ["C:/a", "D:/b"]).Save(UserPath, PortablePath);
+        Assert.Equal(["C:/a", "D:/b"], Settings.Load(UserPath, PortablePath).Folders);
+    }
 }
 
 public class WorkerThreadTests

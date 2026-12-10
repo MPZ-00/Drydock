@@ -5,15 +5,23 @@ namespace Drydock.Cli;
 
 static class Commands
 {
+    static IReadOnlyList<string> Folders => Settings.Load().Folders;
+
     public static void Saves()
     {
-        var saves = Core.Saves.List();
+        var saves = Core.Saves.ListAll(Folders);
+        string? source = null;
         for (int i = 0; i < saves.Count; i++)
-            Console.WriteLine($"{i + 1,3}  {saves[i].Written:yyyy-MM-dd HH:mm}  {saves[i].Name}");
+        {
+            if (saves[i].Source is { } folder && folder != source)
+                Console.WriteLine($"-- {source = folder}");
+            var version = GameVersions.Save(saves[i].Dir) ?? "?";
+            Console.WriteLine($"{i + 1,3}  {saves[i].Written:yyyy-MM-dd HH:mm}  {version,-11}  {saves[i].Name}");
+        }
         Console.WriteLine(saves.Count == 0 ? $"No saves in {Core.Saves.Root}" : "Pick a save by its number or part of its name.");
     }
 
-    public static string ResolveSave(string save) => Core.Saves.Resolve(save);
+    public static string ResolveSave(string save) => Core.Saves.Resolve(save, folders: Folders);
 
     static World Load(string save)
     {

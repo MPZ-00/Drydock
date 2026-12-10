@@ -34,18 +34,7 @@ public static class AboutInfo
         Assembly.GetExecutingAssembly().GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "unknown";
 
     /// <summary>The game's version from SpaceEngineers2.exe, or null when it can't be read.</summary>
-    public static string? FoundGameVersion()
-    {
-        try
-        {
-            var exe = Path.Combine(GameInstall.BinDir, "SpaceEngineers2.exe");
-            return File.Exists(exe) ? FileVersionInfo.GetVersionInfo(exe).FileVersion : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+    public static string? FoundGameVersion() => GameVersions.Installed();
 
     /// <returns>Null when the found version is the tested one.</returns>
     public static string? GameVersionNote(string? found) =>

@@ -4,8 +4,11 @@ using System.Text.Json.Nodes;
 namespace Drydock.Core;
 
 /// <param name="Theme">"System", "Light" or "Dark".</param>
-public sealed record Settings(string? GameDir = null, string Theme = "System")
+/// <param name="SaveFolders">Folders with saves outside the game's, or single save folders.</param>
+public sealed record Settings(string? GameDir = null, string Theme = "System", IReadOnlyList<string>? SaveFolders = null)
 {
+    public IReadOnlyList<string> Folders => SaveFolders ?? [];
+
     public static string UserPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Drydock", "settings.json");
 
