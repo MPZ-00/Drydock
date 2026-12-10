@@ -33,7 +33,9 @@ public sealed record Inventory(
     static Guid ParseGuid(SerializedField f) => f.Value is Guid g ? g : Guid.Parse(f.GetShortValueString().TrimStart('$'));
 
     const string InventoryType = "Keen.Game2.Simulation.WorldObjects.Items.InventoryObjectBuilder";
-    const string EntityType = "Keen.VRage.DCS.ObjectBuilders.EntityObjectBuilderObjectBuilder";
+    // the game dropped the doubled suffix in 4.2
+    static readonly string[] EntityTypes =
+        ["Keen.VRage.DCS.ObjectBuilders.EntityObjectBuilderObjectBuilder", "Keen.VRage.DCS.ObjectBuilders.EntityObjectBuilder"];
 
     // spawner templates and blueprint previews, not things that exist in the world
     static readonly HashSet<string> SkippedSubtrees = ["Encounters", "ProjectionData"];
@@ -68,7 +70,7 @@ public sealed record Inventory(
             result.Add(new Inventory(ctx.Object, ctx.Block, ctx.Position, ctx.Composite, ctx.Owners.ToArray(), ParseGuid(key), field));
             return;
         }
-        if (!type.EndsWith(EntityType, StringComparison.Ordinal))
+        if (!EntityTypes.Any(t => type.EndsWith(t, StringComparison.Ordinal)))
         {
             foreach (var member in field.Members)
                 Visit(member, ctx, field, result);
