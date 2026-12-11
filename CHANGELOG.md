@@ -8,6 +8,9 @@
 - After a load the player's main inventory opens, or what was open before when reloading the same save
 - The status bar shows your game's version and the save's, red with a warning when the save comes from a newer game
 - Backups of two saves with the same name in different folders stay apart
+- The release is one exe instead of about 400 files, the zip drops from 59 to 51 MB
+- Footer wording says what it means: "No changes pending", "Game closed, safe to save" or "Game running, save only from its main menu", and saving tells the time and that the version before is in Backups
+- Save dates line up on the right of the picker
 
 ## 0.3.3 (2026-11-21)
 - Pictures for Titanium Blades, Turbine Blades, Construction Component and Stone, matched by near names. 100 of 123 items have one now

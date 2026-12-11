@@ -115,8 +115,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var saved = GameVersions.Save(save.Dir);
         VersionText = $"Game {game ?? "unknown"} · Save {saved ?? "unknown"}";
         SaveIsNewer = GameVersions.IsNewer(saved, game);
-        if (SaveIsNewer)
-            Error = $"This save is from game version {saved}, newer than yours ({game}). Items the game added may show as ids and slot rules may be off.";
+        VersionWarning = SaveIsNewer
+            ? $"This save is from game version {saved}, newer than yours ({game}). Items the game added may show as ids and slot rules may be off."
+            : null;
     }
 
     string _versionText = "";
@@ -125,6 +126,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _versionText;
         private set => Set(ref _versionText, value);
+    }
+
+    string? _versionWarning;
+    /// <summary>Why the versions are red, shown when hovering them.</summary>
+    public string? VersionWarning
+    {
+        get => _versionWarning;
+        private set => Set(ref _versionWarning, value);
     }
 
     bool _saveIsNewer;
@@ -186,7 +195,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string GameState => GameRunning ? "game running" : "game not running";
+    public string GameState => GameRunning ? "Game running, save only from its main menu" : "Game closed, safe to save";
 
     int _pendingCount;
     public int PendingCount
@@ -195,9 +204,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         internal set
         {
             if (Set(ref _pendingCount, value))
+            {
                 RaiseSave();
+                Raise(nameof(PendingText));
+            }
         }
     }
+
+    public string PendingText => PendingCount switch
+    {
+        0 => "No changes pending",
+        1 => "1 change pending",
+        var n => $"{n} changes pending",
+    };
 
     public string Theme
     {
@@ -228,7 +247,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             var save = all[i];
             if (extra && (i == 0 || save.Source != source))
-                PickerEntries.Add(new SaveFolderHeader(save.Source ?? "Game saves"));
+                PickerEntries.Add(new SaveFolderHeader(save.Source ?? "Game saves", First: i == 0));
             source = save.Source;
             Saves.Add(save);
             PickerEntries.Add(save);
@@ -335,7 +354,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             LoadedSave = save;
             SelectInitial(previous);
             ShowVersions(save);
-            Status = $"Loaded in {watch.Elapsed.TotalSeconds:0.0}s{(_world.PlayersGuessed ? ", player list guessed" : "")}";
+            Status = $"Loaded in {watch.Elapsed.TotalSeconds:0.0}s{(_world!.PlayersGuessed ? ", player list guessed" : "")}";
         }
         catch (Exception e)
         {
@@ -345,6 +364,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Error = $"{save.Name} can't be read: {e.Message}";
             VersionText = "";
             SaveIsNewer = false;
+            VersionWarning = null;
             Status = "Load failed";
         }
         finally
@@ -510,7 +530,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (delay.IsCancellationRequested)
             return;
         SetEdits(edits, overrides, preview);
-        Status = edits.Count == 0 ? "No pending changes" : $"{edits.Count} pending";
+        Status = PendingText;
     }
 
     // ---- saving ----
@@ -583,7 +603,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return SaveWriter.Write(built, _world.Path, Backups, allowRunningGame || !running);
             });
             await LoadAsync(LoadedSave!);
-            Status = "Saved, backup made";
+            Status = $"Saved at {DateTime.Now:HH:mm:ss}, the version before is in Backups";
             return backup;
         }
         finally

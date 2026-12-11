@@ -69,6 +69,27 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal([extra], Settings.Load(Path.Combine(_dir, "user.json"), Path.Combine(_dir, "portable.json")).Folders);
     }
 
+    [Theory]
+    [InlineData(0, "No changes pending")]
+    [InlineData(1, "1 change pending")]
+    [InlineData(3, "3 changes pending")]
+    public void Pending_text_names_what_is_pending(int count, string text)
+    {
+        using var vm = Create();
+        vm.PendingCount = count;
+        Assert.Equal(text, vm.PendingText);
+    }
+
+    [Theory]
+    [InlineData(false, "Game closed, safe to save")]
+    [InlineData(true, "Game running, save only from its main menu")]
+    public void Game_state_says_when_saving_is_safe(bool running, string text)
+    {
+        using var vm = WithStore(running);
+        vm.RefreshGameRunning();
+        Assert.Equal(text, vm.GameState);
+    }
+
     [Fact]
     public void Picker_puts_a_header_before_each_folder_only_when_there_are_extra_saves()
     {

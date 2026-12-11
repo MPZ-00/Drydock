@@ -18,24 +18,35 @@
             </Grid.ColumnDefinitions>
             <!-- headers are entries of their own: a grouped ComboBox shows no items under the Fluent theme -->
             <ComboBox x:Name="SavePicker" Grid.Column="0" MinWidth="280" ItemsSource="{Binding PickerEntries}"
-                      SelectedItem="{Binding SelectedSave}" SelectionChanged="OnSaveChosen">
+                      SelectedItem="{Binding SelectedSave}" SelectionChanged="OnSaveChosen" HorizontalContentAlignment="Stretch">
                 <ComboBox.Resources>
                     <vm:IsHeaderConverter x:Key="IsHeader" />
                     <DataTemplate DataType="{x:Type core:SaveInfo}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding Name}" />
-                            <TextBlock Text="{Binding Written, StringFormat=g, ConverterCulture={x:Static glob:CultureInfo.CurrentCulture}}" Margin="12,0,0,0" Opacity="0.6" />
-                        </StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Written, StringFormat=g, ConverterCulture={x:Static glob:CultureInfo.CurrentCulture}}" Margin="16,0,0,0" Opacity="0.6" />
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type vm:SaveFolderHeader}">
                         <StackPanel>
-                            <Separator Margin="0,0,0,4" />
+                            <Separator Margin="0,0,0,4">
+                                <Separator.Style>
+                                    <Style TargetType="Separator" BasedOn="{StaticResource {x:Type Separator}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding First}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Separator.Style>
+                            </Separator>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Opacity="0.7" />
                         </StackPanel>
                     </DataTemplate>
                 </ComboBox.Resources>
                 <ComboBox.ItemContainerStyle>
                     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Converter={StaticResource IsHeader}}" Value="True">
                                 <Setter Property="IsEnabled" Value="False" />
@@ -82,7 +93,7 @@
             <StatusBarItem Content="{Binding GameState}" />
             <Separator />
             <StatusBarItem>
-                <TextBlock Text="{Binding VersionText}">
+                <TextBlock Text="{Binding VersionText}" ToolTip="{Binding VersionWarning}" ToolTipService.InitialShowDelay="100">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Style.Triggers>
@@ -97,7 +108,7 @@
             <Separator />
             <StatusBarItem>
                 <TextBlock>
-                    <Run Text="{Binding PendingCount, Mode=OneWay}" /><Run Text=" pending" />
+                    <Run Text="{Binding PendingText, Mode=OneWay}" />
                 </TextBlock>
             </StatusBarItem>
         </StatusBar>
