@@ -48,6 +48,86 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal("Dark", Settings.Load(Path.Combine(_dir, "user.json"), Path.Combine(_dir, "portable.json")).Theme);
     }
 
+    static string MakeSave(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, "savegame.vrb"), [1]);
+        return dir;
+    }
+
+    [Fact]
+    public void Added_folder_is_saved_and_its_saves_follow_the_game_saves()
+    {
+        MakeSave(Path.Combine(_dir, "saves", "Game"));
+        var extra = Path.Combine(_dir, "extra");
+        MakeSave(Path.Combine(extra, "Copy"));
+        using var vm = Create();
+        vm.AddSaveFolder(extra);
+        vm.AddSaveFolder(extra);
+        Assert.Equal([null, extra], vm.Saves.Select(s => s.Source));
+        Assert.Equal([extra], vm.SaveFolders);
+        Assert.Equal([extra], Settings.Load(Path.Combine(_dir, "user.json"), Path.Combine(_dir, "portable.json")).Folders);
+    }
+
+    [Fact]
+    public void Picker_puts_a_header_before_each_folder_only_when_there_are_extra_saves()
+    {
+        MakeSave(Path.Combine(_dir, "saves", "Game"));
+        var extra = Path.Combine(_dir, "extra");
+        MakeSave(Path.Combine(extra, "Copy"));
+        using var vm = Create();
+        vm.RefreshSaves();
+        Assert.All(vm.PickerEntries, e => Assert.IsType<SaveInfo>(e));
+
+        vm.AddSaveFolder(extra);
+        Assert.Equal(["Game saves", "Game", extra, "Copy"],
+            vm.PickerEntries.Select(e => e is SaveFolderHeader h ? h.Title : ((SaveInfo)e).Name));
+    }
+
+    [Fact]
+    public void Removing_a_folder_drops_its_saves()
+    {
+        MakeSave(Path.Combine(_dir, "saves", "Game"));
+        var extra = Path.Combine(_dir, "extra");
+        MakeSave(Path.Combine(extra, "Copy"));
+        using var vm = Create();
+        vm.AddSaveFolder(extra);
+        vm.RemoveSaveFolder(extra);
+        Assert.Equal(["Game"], vm.Saves.Select(s => s.Name));
+        Assert.Empty(vm.SaveFolders);
+    }
+
+    [Fact]
+    public async Task Copy_into_game_saves_selects_the_copy()
+    {
+        var extra = Path.Combine(_dir, "extra");
+        MakeSave(Path.Combine(extra, "World"));
+        using var vm = Create();
+        vm.AddSaveFolder(extra);
+        vm.SelectedSave = vm.Saves.Single();
+        Assert.True(vm.CanCopyIntoGameSaves);
+
+        var copy = await vm.CopyIntoGameSavesAsync(vm.SelectedSave);
+
+        Assert.Null(copy.Source);
+        Assert.Equal("World", copy.Name);
+        Assert.Same(copy, vm.SelectedSave);
+        Assert.True(File.Exists(Path.Combine(_dir, "saves", "World", "savegame.vrb")));
+        Assert.False(vm.CanCopyIntoGameSaves);
+    }
+
+    [Fact]
+    public void Refresh_keeps_the_selected_save()
+    {
+        MakeSave(Path.Combine(_dir, "saves", "A"));
+        MakeSave(Path.Combine(_dir, "saves", "B"));
+        using var vm = Create();
+        vm.RefreshSaves();
+        vm.SelectedSave = vm.Saves.Single(s => s.Name == "B");
+        vm.RefreshSaves();
+        Assert.Equal("B", vm.SelectedSave?.Name);
+    }
+
     [GameFact]
     public async Task A_failed_load_keeps_the_app_usable()
     {

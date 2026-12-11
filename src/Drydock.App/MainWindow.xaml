@@ -3,6 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Drydock" Icon="pack://application:,,,/Assets/Drydock.ico" Width="1100" Height="720" MinWidth="720" MinHeight="420"
         xmlns:vm="clr-namespace:Drydock.App.ViewModels"
+        xmlns:glob="clr-namespace:System.Globalization;assembly=System.Runtime"
+        xmlns:core="clr-namespace:Drydock.Core;assembly=Drydock.Core"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <vm:IconConverter x:Key="IconConverter" />
@@ -14,8 +16,34 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <ComboBox x:Name="SavePicker" Grid.Column="0" MinWidth="280" ItemsSource="{Binding Saves}"
-                      SelectedItem="{Binding SelectedSave}" DisplayMemberPath="Name" SelectionChanged="OnSaveChosen" />
+            <!-- headers are entries of their own: a grouped ComboBox shows no items under the Fluent theme -->
+            <ComboBox x:Name="SavePicker" Grid.Column="0" MinWidth="280" ItemsSource="{Binding PickerEntries}"
+                      SelectedItem="{Binding SelectedSave}" SelectionChanged="OnSaveChosen">
+                <ComboBox.Resources>
+                    <vm:IsHeaderConverter x:Key="IsHeader" />
+                    <DataTemplate DataType="{x:Type core:SaveInfo}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Name}" />
+                            <TextBlock Text="{Binding Written, StringFormat=g, ConverterCulture={x:Static glob:CultureInfo.CurrentCulture}}" Margin="12,0,0,0" Opacity="0.6" />
+                        </StackPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:SaveFolderHeader}">
+                        <StackPanel>
+                            <Separator Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Opacity="0.7" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ComboBox.Resources>
+                <ComboBox.ItemContainerStyle>
+                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Converter={StaticResource IsHeader}}" Value="True">
+                                <Setter Property="IsEnabled" Value="False" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ComboBox.ItemContainerStyle>
+            </ComboBox>
             <StackPanel x:Name="TopBarMiddle" Grid.Column="1" Orientation="Horizontal" Margin="8,0">
                 <TextBox Width="220" VerticalAlignment="Center" VerticalContentAlignment="Center" ToolTip="Filter by ship, block or slot name"
                          Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
@@ -30,6 +58,11 @@
                 <Button Content="Discard" Padding="10,4" Margin="0,0,6,0" Click="OnDiscard" />
                 <Button Content="Backups" Padding="10,4" Margin="0,0,12,0" Click="OnBackups" IsEnabled="{Binding CanOpenBackups}" />
                 <Menu VerticalAlignment="Center">
+                    <MenuItem Header="Saves">
+                        <MenuItem Header="Save folders..." Click="OnSaveFolders" />
+                        <MenuItem Header="Copy into game saves" Click="OnCopyIntoGameSaves" IsEnabled="{Binding CanCopyIntoGameSaves}"
+                                  ToolTip="Copy the picked save from its extra folder into the game's save folder" />
+                    </MenuItem>
                     <MenuItem Header="Settings">
                         <MenuItem x:Name="ThemeMenu" Header="Theme">
                             <MenuItem Header="System" IsCheckable="True" Click="OnTheme" Tag="System" />
@@ -64,12 +97,12 @@
                 <TreeView.ItemContainerStyle>
                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                        <Setter Property="ToolTip" Value="{Binding ToolTip}" />
                     </Style>
                 </TreeView.ItemContainerStyle>
                 <TreeView.ItemTemplate>
                     <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                        <TextBlock Text="{Binding Label}">
+                        <!-- on the label, not the item, so a slot doesn't show its player's ids -->
+                        <TextBlock Text="{Binding Label}" ToolTip="{Binding ToolTip}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Style.Triggers>

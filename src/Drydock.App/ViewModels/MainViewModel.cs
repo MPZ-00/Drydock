@@ -27,14 +27,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<SaveInfo> Saves { get; } = [];
 
+    /// <summary>What the save picker lists: the saves, with a header before each folder once there are extra folders.</summary>
+    public ObservableCollection<object> PickerEntries { get; } = [];
+
     SaveInfo? _selectedSave;
     public SaveInfo? SelectedSave
     {
         get => _selectedSave;
         set
         {
-            if (Set(ref _selectedSave, value))
-                Raise(nameof(CanOpenBackups));
+            if (!Set(ref _selectedSave, value))
+                return;
+            Raise(nameof(CanOpenBackups));
+            Raise(nameof(CanCopyIntoGameSaves));
         }
     }
 
@@ -124,8 +129,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _busy;
         private set
         {
-            if (Set(ref _busy, value))
-                RaiseSave();
+            if (!Set(ref _busy, value))
+                return;
+            RaiseSave();
+            Raise(nameof(CanCopyIntoGameSaves));
         }
     }
 
@@ -172,11 +179,66 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public event Action<string>? ThemeChanged;
 
+    /// <summary>Reloads the save list. The selected save stays selected while it still lists.</summary>
     public void RefreshSaves()
     {
+        var selected = SelectedSave?.File;
         Saves.Clear();
-        foreach (var save in Core.Saves.List(_savesRoot))
+        PickerEntries.Clear();
+        var all = Core.Saves.ListAll(_settings.Folders, _savesRoot);
+        bool extra = all.Any(s => s.Source != null);
+        string? source = null;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var save = all[i];
+            if (extra && (i == 0 || save.Source != source))
+                PickerEntries.Add(new SaveFolderHeader(save.Source ?? "Game saves"));
+            source = save.Source;
             Saves.Add(save);
+            PickerEntries.Add(save);
+        }
+        if (selected != null)
+            SelectedSave = Saves.FirstOrDefault(s => string.Equals(s.File, selected, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public IReadOnlyList<string> SaveFolders => _settings.Folders;
+
+    public void AddSaveFolder(string path)
+    {
+        if (SaveFolders.Contains(path, StringComparer.OrdinalIgnoreCase))
+            return;
+        SetSaveFolders([.. SaveFolders, path]);
+    }
+
+    public void RemoveSaveFolder(string path) =>
+        SetSaveFolders(SaveFolders.Where(f => !string.Equals(f, path, StringComparison.OrdinalIgnoreCase)).ToList());
+
+    void SetSaveFolders(IReadOnlyList<string> folders)
+    {
+        _settings = _settings with { SaveFolders = folders };
+        _settings.Save(_settingsUser, _settingsPortable);
+        Raise(nameof(SaveFolders));
+        RefreshSaves();
+    }
+
+    public bool CanCopyIntoGameSaves => SelectedSave?.Source != null && !Busy;
+
+    /// <summary>Copies a save from an extra folder into the game's folder and selects the copy.</summary>
+    public async Task<SaveInfo> CopyIntoGameSavesAsync(SaveInfo save)
+    {
+        Busy = true;
+        try
+        {
+            var dir = await Worker.Run(() => Core.Saves.CopyInto(save.Dir, _savesRoot));
+            RefreshSaves();
+            var copy = Saves.First(s => string.Equals(s.Dir, dir, StringComparison.OrdinalIgnoreCase));
+            SelectedSave = copy;
+            return copy;
+        }
+        finally
+        {
+            Busy = false;
+        }
     }
 
     public void ShowError(string message) => Error = message;

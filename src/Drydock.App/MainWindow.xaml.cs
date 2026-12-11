@@ -25,7 +25,7 @@ public partial class MainWindow : Window
             if (_vm.Saves.Count == 0)
                 _vm.ShowError($"No saves found in {Saves.Root}.");
             else
-                SavePicker.SelectedIndex = 0;
+                _vm.SelectedSave = _vm.Saves[0];
         };
         Closing += (_, e) => e.Cancel = !ConfirmLeave("closing");
         Closed += (_, _) =>
@@ -263,6 +263,32 @@ public partial class MainWindow : Window
             await _vm.ApplyAsync(new AddStacks(target, choice.Item.Guid, (int)choice.Amount, state));
         else
             await _vm.ApplyAsync(new SetTotal(target, choice.Item.Guid, _vm.CurrentTotal(target, choice.Item.Guid) + choice.Amount));
+    }
+
+    void OnSaveFolders(object sender, RoutedEventArgs e) =>
+        new SaveFoldersWindow(_vm) { Owner = this, Icon = Icon }.ShowDialog();
+
+    async void OnCopyIntoGameSaves(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedSave is not { Source: not null } save)
+            return;
+        var saveVersion = GameVersions.Save(save.Dir);
+        var gameVersion = GameVersions.Installed();
+        if (GameVersions.IsNewer(saveVersion, gameVersion) && MessageBox.Show(this,
+                $"This save is from game version {saveVersion}, yours is {gameVersion}. The game may not load the copy. Copy anyway?",
+                "Drydock", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
+            return;
+        if (!ConfirmLeave("copying"))
+            return;
+        try
+        {
+            var copy = await _vm.CopyIntoGameSavesAsync(save);
+            _vm.ShowStatus($"Copied to {copy.Dir}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _vm.ShowError($"{save.Name} couldn't be copied: {ex.Message}");
+        }
     }
 
     void OnAbout(object sender, RoutedEventArgs e) =>
