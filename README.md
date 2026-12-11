@@ -5,7 +5,7 @@ It reads saves with the game's own parser from `VRage.Library.dll` in your insta
 
 Right now it can:
 - list your saves and the items the game knows, with names from its localization
-- show the inventories of your character, ships and stations by name
+- show the inventories of your character, ships and stations by name, and of every player in a multiplayer world
 - set, add and remove items, including power cells and guns with a charge or ammo count you pick
 - back up the whole save before every write and put a backup back
 
@@ -24,13 +24,19 @@ It comes as a Windows app and as a command line tool.
 
 Download `Drydock-<version>-win-x64.zip` from the releases, unzip it anywhere and run `Drydock.exe`. Nothing gets installed. To update, replace the folder.
 
-Pick a save at the top, the newest one loads on start. The tree on the left groups inventories by ship or station, block and slot, like the game does. Only your own grids and inventories with something in them show by default, `show all` shows the rest. Pick an inventory and change totals in place, remove items, or add new ones. Pick a block like a smelter to see all its inventories at once, and a battery's cells show as one list. Changes stay pending, marked orange, until you click Save, and the weight and stack bars show where the inventory ends up.
+Pick a save at the top, the newest one loads on start, each with the time it was last saved. The tree on the left groups inventories by ship or station, block and slot, like the game does. Only your own grids and inventories with something in them show by default, `show all` shows the rest. After a load your character's main inventory is open, or whatever you had open when you reload the same save. Pick an inventory and change totals in place, remove items, or add new ones. Pick a block like a smelter to see all its inventories at once, and a battery's cells show as one list. Changes stay pending, marked orange, until you click Save, and the weight and stack bars show where the inventory ends up.
+
+In a multiplayer world the host is `Player` and everyone else `Player 2`, `Player 3` and so on, in the order the save lists them. Grids someone else owns show whose they are, like `Rover (ship, Player 2)`. Hover a player for their identity and user id. If the save's player list can't be read, the status bar says the list was guessed from the characters.
+
+Saves > Save folders adds folders outside the game's own, like a backup copy or the playtest's saves. Their saves list below the game's, each folder under its own divider. A folder can hold several saves or be one. Saves > Copy into game saves copies the picked save into the game's folder so the game can load it, under a free name if one is taken.
+
+The status bar shows your game's version and the save's. A save from a newer game version is marked red with a warning: items that game added may show as ids and slot rules may be off.
 
 Items show with their picture from your game install where Drydock can find one, which is most ores, components and consumables. Right-click a row to copy its name, item key or id, or Ctrl+C to copy the selected rows. The Add item list shows the pictures too.
 
 Power cells, modules and guns keep one row per stack, since each has its own charge or ammo. New ones start full like the game makes them, or as a copy of one you pick, empty, or at a value you type such as 50%.
 
-Settings live in `%LocalAppData%\Drydock\settings.json`. A `settings.json` next to `Drydock.exe` overrides it key by key, so a folder on a USB stick carries its own game path and theme. The theme follows Windows unless you set Light or Dark. Help > About shows the game version this release was tested with next to yours, and opens the settings and backup folders. Start game launches Space Engineers 2 through Steam and offers to save your pending changes first.
+Settings live in `%LocalAppData%\Drydock\settings.json`. A `settings.json` next to `Drydock.exe` overrides it key by key, so a folder on a USB stick carries its own game path and theme. The theme follows Windows unless you set Light or Dark. `SaveFolders` lists the extra save folders. Help > About shows the game version this release was tested with next to yours, and opens the settings and backup folders. Start game launches Space Engineers 2 through Steam and offers to save your pending changes first.
 
 Saving while the game runs is risky: while the game has that world loaded, its next autosave or exit writes over the file and your changes are gone. Drydock asks first. Go ahead only if the game sits at the main menu or has a different world loaded.
 
@@ -47,6 +53,10 @@ drydock add 1 "Aquila/Smelter:input" "Iron Ore" 1000
 Run it with `dotnet run --project src/Drydock.Cli --` in place of `drydock`, or build it and run `drydock.exe`.
 
 `<save>` is the number from `saves` (1 is the newest), a unique part of the save's name, or a folder path.
+
+`saves` lists the extra save folders from the settings below the game's, each under a `-- folder` line, with the game version every save was written with.
+
+In a multiplayer world `player` is the host and `player2`, `player3` the others, as numbered by `inventories`.
 
 The target is `player`, a ship or station name, or `name/block`, with an optional `:slot` such as `player:datapads` or `Smelter:input`. Without a slot the item goes where the game accepts it, so a Medikit for `player` lands in consumables and ore for a smelter in its input. A slot that doesn't take the item is refused with the right one named, `--force` writes it anyway.
 

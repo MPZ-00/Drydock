@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- Reads saves from game version 4.2: entities moved to a new type name and the player moved, both are found again
+- Multiplayer worlds show every player: the host as Player, the others as Player 2, Player 3 and so on, with their ids on hover. Grids owned by another player say whose they are and can be edited like your own. On the command line they are `player2`, `player3`
+- Saves > Save folders adds folders outside the game's own, their saves list below a divider per folder. Saves > Copy into game saves copies one into the game's folder
+- The save picker shows when each save was last written
+- After a load the player's main inventory opens, or what was open before when reloading the same save
+- The status bar shows your game's version and the save's, red with a warning when the save comes from a newer game
+- Backups of two saves with the same name in different folders stay apart
+
 ## 0.3.3 (2026-11-21)
 - Pictures for Titanium Blades, Turbine Blades, Construction Component and Stone, matched by near names. 100 of 123 items have one now
 - Screenshots in the README
