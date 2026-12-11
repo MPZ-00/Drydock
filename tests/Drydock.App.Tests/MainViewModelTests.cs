@@ -144,6 +144,34 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [GameFact]
+    public async Task Loading_shows_an_inventory_and_the_versions()
+    {
+        if (CopySave() is null)
+            return;
+        using var vm = WithStore();
+        vm.RefreshSaves();
+        await vm.LoadAsync(vm.Saves.Single());
+        Assert.True(vm.HasPane);
+        Assert.Contains(vm.Tree.SelectMany(n => n.Children), n => n.IsSelected);
+        Assert.StartsWith("Game ", vm.VersionText);
+        Assert.Contains(" · Save ", vm.VersionText);
+    }
+
+    [GameFact]
+    public async Task Reloading_the_same_save_keeps_the_selection()
+    {
+        if (CopySave() is null)
+            return;
+        using var vm = WithStore();
+        vm.RefreshSaves();
+        await vm.LoadAsync(vm.Saves.Single());
+        var other = vm.Objects[0].Inventories.First(i => i.Slot != "main");
+        vm.Select([other]);
+        await vm.LoadAsync(vm.Saves.Single());
+        Assert.Equal(other.Index, Assert.Single(vm.Sections).Index);
+    }
+
+    [GameFact]
     public async Task An_edit_shows_in_the_pane_after_the_preview()
     {
         using var vm = new MainViewModel(new Settings(), Path.Combine(_dir, "user.json"), Path.Combine(_dir, "portable.json"));

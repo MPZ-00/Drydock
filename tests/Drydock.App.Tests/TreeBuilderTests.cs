@@ -139,6 +139,35 @@ public class TreeBuilderTests
     }
 
     [Fact]
+    public void Initial_is_the_players_main()
+    {
+        var node = TreeBuilder.Initial(TreeBuilder.Build(World, false, "", new HashSet<int>()), null)!;
+        Assert.Equal("main", node.Label);
+        Assert.Same(Player.Inventories[0], node.Inventory);
+    }
+
+    [Fact]
+    public void Initial_keeps_the_previous_inventory()
+    {
+        var node = TreeBuilder.Initial(TreeBuilder.Build(World, false, "", new HashSet<int>()), [Cargo.Index])!;
+        Assert.Same(Cargo, node.Inventory);
+    }
+
+    [Fact]
+    public void Initial_keeps_a_previous_block()
+    {
+        var node = TreeBuilder.Initial(TreeBuilder.Build(World, false, "", new HashSet<int>()), [Input.Index, Output.Index])!;
+        Assert.Equal("Smelter", node.Label);
+    }
+
+    [Fact]
+    public void Initial_without_a_player_is_the_first_inventory()
+    {
+        var node = TreeBuilder.Initial(TreeBuilder.Build([Aquila], false, "", new HashSet<int>()), [12345])!;
+        Assert.Equal("Smelter", node.Label);
+    }
+
+    [Fact]
     public void Filter_finds_another_player_by_number()
     {
         var friend = new ObjectView("player2", ObjectKind.Character, false, false, [Inv(null, "main")], PlayerNumber: 2);

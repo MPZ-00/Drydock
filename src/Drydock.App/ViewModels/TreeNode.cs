@@ -23,6 +23,13 @@ public sealed class TreeNode(string label, IReadOnlyList<TreeNode> children, Inv
         get => _isExpanded;
         set => Set(ref _isExpanded, value);
     }
+
+    bool _isSelected;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => Set(ref _isSelected, value);
+    }
 }
 
 public static class TreeBuilder
@@ -66,6 +73,24 @@ public static class TreeBuilder
         }
         return result;
     }
+
+    /// <summary>
+    /// The line to select after a load: the one showing <paramref name="previous"/> when given and still there,
+    /// else the host's main slot, else the first line with inventories.
+    /// </summary>
+    public static TreeNode? Initial(IReadOnlyList<TreeNode> roots, IReadOnlyList<int>? previous)
+    {
+        var all = roots.SelectMany(r => r.Children.SelectMany(c => c.Children.Prepend(c)).Prepend(r)).ToList();
+        if (previous is { Count: > 0 }
+            && all.FirstOrDefault(n => n.Inventories.Select(i => i.Index).SequenceEqual(previous)) is { } same)
+            return same;
+        return roots.FirstOrDefault(r => r.Label == "Player")?.Children.FirstOrDefault(c => c.Label == "main")
+            ?? all.FirstOrDefault(n => n.Inventories.Count > 0);
+    }
+
+    /// <summary>The line holding <paramref name="node"/>, to open it so the selection shows.</summary>
+    public static TreeNode? ParentOf(IReadOnlyList<TreeNode> roots, TreeNode node) =>
+        roots.SelectMany(r => r.Children.Prepend(r)).FirstOrDefault(n => n.Children.Contains(node));
 
     static string Label(ObjectView o) =>
         o.IsPlayer ? "Player"

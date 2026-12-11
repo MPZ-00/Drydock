@@ -82,6 +82,20 @@
             <StatusBarItem Content="{Binding GameState}" />
             <Separator />
             <StatusBarItem>
+                <TextBlock Text="{Binding VersionText}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SaveIsNewer}" Value="True">
+                                    <Setter Property="Foreground" Value="Red" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
                 <TextBlock>
                     <Run Text="{Binding PendingCount, Mode=OneWay}" /><Run Text=" pending" />
                 </TextBlock>
@@ -97,6 +111,7 @@
                 <TreeView.ItemContainerStyle>
                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
                     </Style>
                 </TreeView.ItemContainerStyle>
                 <TreeView.ItemTemplate>
@@ -119,7 +134,11 @@
             </TreeView>
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
             <Grid Grid.Column="2">
-                <DockPanel Margin="8,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="1" Margin="8,0,0,0">
                     <DockPanel.Style>
                         <Style TargetType="DockPanel">
                             <Style.Triggers>
@@ -335,7 +354,7 @@
                         </ListBox>
                     </Grid>
                 </DockPanel>
-                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="12" Foreground="Firebrick">
+                <TextBlock Grid.Row="0" Text="{Binding Error}" TextWrapping="Wrap" Margin="12" Foreground="Firebrick">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Style.Triggers>

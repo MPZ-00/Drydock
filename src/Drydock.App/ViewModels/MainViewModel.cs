@@ -98,6 +98,42 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshPane();
     }
 
+    /// <summary>Selects what the last load of this save showed, or the host's main slot, so the pane isn't blank.</summary>
+    void SelectInitial(IReadOnlyList<int>? previous)
+    {
+        if (TreeBuilder.Initial(Tree, previous) is not { } node)
+            return;
+        if (TreeBuilder.ParentOf(Tree, node) is { } parent)
+            parent.IsExpanded = true;
+        node.IsSelected = true;
+        Select(node.Inventories);
+    }
+
+    void ShowVersions(SaveInfo save)
+    {
+        var game = GameVersions.Installed();
+        var saved = GameVersions.Save(save.Dir);
+        VersionText = $"Game {game ?? "unknown"} · Save {saved ?? "unknown"}";
+        SaveIsNewer = GameVersions.IsNewer(saved, game);
+        if (SaveIsNewer)
+            Error = $"This save is from game version {saved}, newer than yours ({game}). Items the game added may show as ids and slot rules may be off.";
+    }
+
+    string _versionText = "";
+    /// <summary>The installed game's version and the loaded save's, for the status bar.</summary>
+    public string VersionText
+    {
+        get => _versionText;
+        private set => Set(ref _versionText, value);
+    }
+
+    bool _saveIsNewer;
+    public bool SaveIsNewer
+    {
+        get => _saveIsNewer;
+        private set => Set(ref _saveIsNewer, value);
+    }
+
     bool _hasWorld;
     public bool HasWorld
     {
@@ -257,6 +293,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             Status = "Reading save";
+            var previous = save.File == LoadedSave?.File ? _selected.Select(i => i.Index).ToList() : null;
             Select([]);
             var (file, archive) = await Worker.Run(() =>
             {
@@ -296,7 +333,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Objects = loaded.objects;
             HasWorld = true;
             LoadedSave = save;
-            Status = $"Loaded in {watch.Elapsed.TotalSeconds:0.0}s";
+            SelectInitial(previous);
+            ShowVersions(save);
+            Status = $"Loaded in {watch.Elapsed.TotalSeconds:0.0}s{(_world.PlayersGuessed ? ", player list guessed" : "")}";
         }
         catch (Exception e)
         {
@@ -304,6 +343,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Objects = [];
             HasWorld = false;
             Error = $"{save.Name} can't be read: {e.Message}";
+            VersionText = "";
+            SaveIsNewer = false;
             Status = "Load failed";
         }
         finally
