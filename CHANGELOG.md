@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
-- Reads saves from game version 4.2: entities moved to a new type name and the player moved, both are found again
+## 0.4.0 (2026-12-11)
+Multiplayer worlds and save folders.
+
+- Reads saves from game version 4.2 (the public playtest), which renamed the entity type, and finds the player in worlds created on newer builds
 - Multiplayer worlds show every player: the host as Player, the others as Player 2, Player 3 and so on, with their ids on hover. Grids owned by another player say whose they are and can be edited like your own. On the command line they are `player2`, `player3`
 - Saves > Save folders adds folders outside the game's own, their saves list below a divider per folder. Saves > Copy into game saves copies one into the game's folder
 - The save picker shows when each save was last written
@@ -11,6 +13,7 @@
 - The release is one exe instead of about 400 files, the zip drops from 59 to 51 MB
 - Footer wording says what it means: "No changes pending", "Game closed, safe to save" or "Game running, save only from its main menu", and saving tells the time and that the version before is in Backups
 - Save dates line up on the right of the picker
+- Tested with game version 4.1.1.90
 
 ## 0.3.3 (2026-11-21)
 - Pictures for Titanium Blades, Turbine Blades, Construction Component and Stone, matched by near names. 100 of 123 items have one now

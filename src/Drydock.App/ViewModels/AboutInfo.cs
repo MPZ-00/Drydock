@@ -9,7 +9,7 @@ namespace Drydock.App.ViewModels;
 public static class AboutInfo
 {
     /// <summary>The game exe's file version this release was tested with, the same number the game shows.</summary>
-    public const string TestedGameVersion = "4.0.0.3169";
+    public const string TestedGameVersion = "4.1.1.90";
 
     public const string Author = "MPZ-00";
     public const string RepoUrl = "https://github.com/MPZ-00/Drydock";
