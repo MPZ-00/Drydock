@@ -10,9 +10,11 @@ function Publish-Zip([string]$project, [string]$name) {
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
     if (Test-Path $zip) { Remove-Item -Force $zip }
 
-    # own build folder, so a Drydock started from bin\Release doesn't lock the files
+    # own build folder, so a Drydock started from bin\Release doesn't lock the files.
+    # One compressed exe with the runtime inside, no debug symbols
     dotnet publish (Join-Path $root $project) -c Release -r win-x64 --self-contained -p:Version=$Version `
-        -p:BaseOutputPath="$root\artifacts\bin\$name\" -o $out
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+        -p:DebugType=none -p:BaseOutputPath="$root\artifacts\bin\$name\" -o $out
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish $project failed" }
 
     # the game's own assemblies are loaded from the install at runtime and must never ship
