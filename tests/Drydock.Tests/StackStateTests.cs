@@ -41,7 +41,7 @@ public class StackStateTests
         Assert.Equal("0%", codec.Describe(Rebuilt(inv, codec.Encode(W.Archive, cell, 0))));
     }
 
-    [SaveFact]
+    [SaveFact(Needs = ".GunItemMetaData")]
     public void Ammo_max_comes_from_the_ammo_definition()
     {
         var pistol = W.Content.Items.Search("Pistol").First(i => i.Name == "Pistol");
@@ -54,7 +54,7 @@ public class StackStateTests
         Assert.True(codec.WholeNumbers);
     }
 
-    [SaveFact]
+    [SaveFact(Needs = ".GunItemMetaData")]
     public void Ammo_roundtrips()
     {
         var (inv, _, gun) = First(".GunItemMetaData");
