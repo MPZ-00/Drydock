@@ -46,7 +46,14 @@ sealed class AddItemWindow : Window
         key.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(ItemInfo.Key)));
         key.SetValue(TextBlock.FontSizeProperty, 11.0);
         key.SetValue(OpacityProperty, 0.6);
-        text.AppendChild(name);
+        var label = new FrameworkElementFactory(typeof(TextBlock));
+        label.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding { Converter = new ItemLabelConverter(), StringFormat = " · {0}" });
+        label.SetValue(OpacityProperty, 0.6);
+        var title = new FrameworkElementFactory(typeof(StackPanel));
+        title.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        title.AppendChild(name);
+        title.AppendChild(label);
+        text.AppendChild(title);
         text.AppendChild(key);
         row.AppendChild(icon);
         row.AppendChild(text);
@@ -100,10 +107,7 @@ sealed class AddItemWindow : Window
 
     void Filter()
     {
-        var query = _search.Text.Trim();
-        _items.ItemsSource = _vm.Catalog
-            .Where(i => query.Length == 0 || i.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || i.Key.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        _items.ItemsSource = CatalogSearch.Find(_vm.Catalog, _search.Text);
         if (_items.Items.Count == 1)
             _items.SelectedIndex = 0;
     }

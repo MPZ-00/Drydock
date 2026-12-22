@@ -70,6 +70,33 @@ public class StateInfoTests
     }
 }
 
+public class CatalogSearchTests
+{
+    static ItemInfo Item(string key, string name, string kind, string type) => new(Guid.NewGuid(), key, name, kind, type, 1, 1, true, false);
+
+    static readonly ItemInfo Thrusters = Item("BlockRewardAtmoThrustersT3", "Atmospheric Thrusters (Large)", "Schematic", "BlockSchematic"),
+        Placeholder = Item("BlockSchematic", "Block Schematic", "Schematic", "BlockSchematic"),
+        Iron = Item("OreIron", "Iron", "Item", "Ore");
+
+    [Theory]
+    [InlineData("schematic")]
+    [InlineData("thrusters schematic")]
+    [InlineData("AtmoThrusters")]
+    public void Schematics_are_found_by_kind_name_and_key(string query) =>
+        Assert.Equal([Thrusters], CatalogSearch.Find([Thrusters, Placeholder, Iron], query));
+
+    [Fact]
+    public void An_empty_search_lists_all_but_the_placeholders() =>
+        Assert.Equal([Thrusters, Iron], CatalogSearch.Find([Thrusters, Placeholder, Iron], " "));
+
+    [Fact]
+    public void The_label_names_the_kind()
+    {
+        Assert.Equal("Schematic", CatalogSearch.Label(Thrusters));
+        Assert.Equal("Ore", CatalogSearch.Label(Iron));
+    }
+}
+
 public class InventoryViewModelTests
 {
     [Fact]

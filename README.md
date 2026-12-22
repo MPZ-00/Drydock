@@ -32,7 +32,7 @@ Saves > Save folders adds folders outside the game's own, like a backup copy or 
 
 The status bar shows your game's version and the save's. A save from a newer game version is marked red with a warning: items that game added may show as ids and slot rules may be off.
 
-Items show with their picture from your game install where Drydock can find one, which is most ores, components and consumables. Right-click a row to copy its name, item key or id, or Ctrl+C to copy the selected rows. The Add item list shows the pictures too.
+Items show with their picture from your game install where Drydock can find one, which is most ores, components and consumables. Right-click a row to copy its name, item key or id, or Ctrl+C to copy the selected rows. The Add item list shows the pictures too, and its search takes names and types, like `schematic` or `ore`.
 
 Power cells, modules and guns keep one row per stack, since each has its own charge or ammo. New ones start full like the game makes them, or as a copy of one you pick, empty, or at a value you type such as 50%. To recharge one you already have, type its new charge or ammo count in its row.
 
