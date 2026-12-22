@@ -127,6 +127,41 @@ public sealed class ItemIconTests : IDisposable
         Assert.Equal(Path.Combine(terminal, "StoneOre.png"), ItemCatalog.FindIcon(def, _dir));
     }
 
+    [Fact]
+    public void A_picture_named_for_one_item_is_not_used_for_another()
+    {
+        string Add(params string[] path)
+        {
+            var file = Path.Combine([_dir, .. path]);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "");
+            return file;
+        }
+        var rifle = Add("CharacterTools", "Rifle", "Items", "Rifle_ItemDefinition.def");
+        var magazine = Add("Items", "Ammo", "RifleMagazine", "RifleMagazineItem.def");
+        var ice = Add("Items", "Ores", "IceOre", "IceOre.def");
+        var riflePicture = Add("CharacterTools", "Rifle", "RifleIronSight_Icon.png");
+        var magazinePicture = Add("CharacterTools", "Rifle", "RifleMagazine_Icon.png");
+        var icePicture = Add("Items", "Ores", "IceOre", "Ice_Icon.png");
+        Add("Environment", "Materials", "IceOre_icon.png");
+
+        var icons = ItemCatalog.FindIcons([rifle, magazine, ice], _dir);
+
+        Assert.Equal(riflePicture, icons[rifle]);
+        Assert.Equal(magazinePicture, icons[magazine]);
+        Assert.Equal(icePicture, icons[ice]);
+    }
+
+    [GameFact]
+    public void Guns_and_magazines_show_their_own_picture()
+    {
+        var items = GameContent.Load(GameInstall.RootDir).Items.Items.ToLookup(i => i.Key);
+        Assert.EndsWith("RifleIronSight_Icon.png", items["WeaponRifle"].Single().Icon);
+        Assert.EndsWith("RifleMagazine_Icon.png", items["AmmoRifleMagazine"].Single().Icon);
+        Assert.EndsWith("Pistol_Icon.png", items["WeaponPistol"].Single().Icon);
+        Assert.EndsWith("Pistol_Magazine_Icon.png", items["AmmoPistolMagazine"].Single().Icon);
+    }
+
     [GameFact]
     public void Medikit_has_an_icon_from_the_install_and_some_items_have_none()
     {

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Rifle and Pistol Magazine and the Gatling Ammo Box have their picture, and the rifle no longer shows its magazine's
+
 ## 0.4.0 (2026-12-11)
 Multiplayer worlds and save folders.
 

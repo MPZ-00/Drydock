@@ -74,32 +74,63 @@ public sealed class ItemCatalog
                 Number(value, "MassPerUnit"),
                 Number(value, "VolumePerUnit"),
                 (flags & Stackable) != 0,
-                (flags & Divisible) != 0,
-                files.TryGetValue(def.Guid, out var file) ? FindIcon(file, contentRoot) : null);
+                (flags & Divisible) != 0);
+        }
+        if (contentRoot != null)
+        {
+            var icons = FindIcons(items.Keys.Where(files.ContainsKey).Select(g => files[g]).ToList(), contentRoot);
+            foreach (var (guid, item) in items.ToList())
+                items[guid] = item with { Icon = files.TryGetValue(guid, out var file) ? icons[file] : null };
         }
         return new ItemCatalog(items);
     }
 
     /// <summary>
+    /// Pictures for all items at once. One named exactly like an item belongs to that item wherever it lies, so the
+    /// rifle's folder gives its magazine picture to the magazine and not to the rifle.
+    /// </summary>
+    internal static Dictionary<string, string?> FindIcons(IReadOnlyCollection<string> defFiles, string contentRoot)
+    {
+        // terrain materials outside the item folders have pictures named like ores
+        var roots = defFiles.Select(f => Path.GetRelativePath(contentRoot, f).Split(Path.DirectorySeparatorChar)[0]).Distinct(StringComparer.OrdinalIgnoreCase);
+        var pictures = roots.Select(r => Path.Combine(contentRoot, r)).Where(Directory.Exists)
+            .SelectMany(r => Directory.EnumerateFiles(r, "*icon*.png", SearchOption.AllDirectories))
+            .GroupBy(f => Plain(Path.GetFileNameWithoutExtension(f)))
+            .Where(g => g.Key.Length > 0 && g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.Single());
+        var named = new Dictionary<string, string>();
+        foreach (var file in defFiles)
+            if (pictures.TryGetValue(ItemName(file), out var picture))
+                named[file] = picture;
+        var taken = named.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return defFiles.ToDictionary(f => f, f => named.GetValueOrDefault(f) ?? FindIcon(f, contentRoot, taken));
+    }
+
+    // RifleMagazineItem, ItemGatlingAmmo and Rifle_ItemDefinition are the item behind a picture without those words
+    static string ItemName(string defFile) =>
+        Plain(Path.GetFileNameWithoutExtension(defFile)).Replace("definition", "").Replace("item", "");
+
+    /// <summary>
     /// The released game has no map from an item's icon GUID to its file (that lives in the editor's meta files),
     /// so this looks for a PNG named like an icon in or next to the item's definition folder.
     /// </summary>
-    internal static string? FindIcon(string defFile, string? contentRoot = null)
+    /// <param name="taken">Pictures that belong to other items.</param>
+    internal static string? FindIcon(string defFile, string? contentRoot = null, IReadOnlySet<string>? taken = null)
     {
         var item = Path.GetFileNameWithoutExtension(defFile);
         var dir = Path.GetDirectoryName(defFile)!;
-        return OwnIcon(dir, item) ?? (contentRoot == null ? null : TerminalIcon(defFile, contentRoot) ?? GroupIcon(dir, item, contentRoot));
+        return OwnIcon(dir, item, taken) ?? (contentRoot == null ? null : TerminalIcon(defFile, contentRoot) ?? GroupIcon(dir, item, contentRoot, taken));
     }
 
     // Datapads/Manuals/Booklet items share the picture in Datapads/Icons; the walk stops at Items/<group>
-    static string? GroupIcon(string dir, string item, string contentRoot)
+    static string? GroupIcon(string dir, string item, string contentRoot, IReadOnlySet<string>? taken)
     {
         for (var up = Path.GetDirectoryName(dir); up != null; up = Path.GetDirectoryName(up))
         {
             var rel = Path.GetRelativePath(contentRoot, up);
             if (rel.StartsWith("..", StringComparison.Ordinal) || rel.Split(Path.DirectorySeparatorChar).Length < 2)
                 return null;
-            if (OwnIcon(up, item) is { } icon)
+            if (OwnIcon(up, item, taken) is { } icon)
                 return icon;
         }
         return null;
@@ -143,12 +174,13 @@ public sealed class ItemCatalog
     static string Plain(string name) =>
         new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant().Replace("icon", "");
 
-    static string? OwnIcon(string dir, string item)
+    static string? OwnIcon(string dir, string item, IReadOnlySet<string>? taken)
     {
         var subfolders = new[] { "Icon", "Icons" }.Select(f => Path.Combine(dir, f)).Where(Directory.Exists).ToList();
-        var inSubfolders = subfolders.SelectMany(f => Directory.EnumerateFiles(f, "*.png")).ToList();
+        var inSubfolders = subfolders.SelectMany(f => Directory.EnumerateFiles(f, "*.png"))
+            .Where(f => taken?.Contains(f) != true).ToList();
         var named = inSubfolders.Concat(Directory.EnumerateFiles(dir, "*.png"))
-            .Where(f => Path.GetFileName(f).Contains("icon", StringComparison.OrdinalIgnoreCase)).ToList();
+            .Where(f => Path.GetFileName(f).Contains("icon", StringComparison.OrdinalIgnoreCase) && taken?.Contains(f) != true).ToList();
         return named.FirstOrDefault(f => item.Contains(Path.GetFileNameWithoutExtension(f).Replace("_Icon", "", StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase))
             // none named for this item: the shortest name is the most general picture, a plain datapad over the encrypted one
             ?? named.OrderBy(f => Path.GetFileName(f).Length).FirstOrDefault()
