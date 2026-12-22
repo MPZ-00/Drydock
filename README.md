@@ -34,7 +34,7 @@ The status bar shows your game's version and the save's. A save from a newer gam
 
 Items show with their picture from your game install where Drydock can find one, which is most ores, components and consumables. Right-click a row to copy its name, item key or id, or Ctrl+C to copy the selected rows. The Add item list shows the pictures too.
 
-Power cells, modules and guns keep one row per stack, since each has its own charge or ammo. New ones start full like the game makes them, or as a copy of one you pick, empty, or at a value you type such as 50%.
+Power cells, modules and guns keep one row per stack, since each has its own charge or ammo. New ones start full like the game makes them, or as a copy of one you pick, empty, or at a value you type such as 50%. To recharge one you already have, type its new charge or ammo count in its row.
 
 Settings live in `%LocalAppData%\Drydock\settings.json`. A `settings.json` next to `Drydock.exe` overrides it key by key, so a folder on a USB stick carries its own game path and theme. The theme follows Windows unless you set Light or Dark. `SaveFolders` lists the extra save folders. Help > About shows the game version this release was tested with next to yours, and opens the settings and backup folders. Start game launches Space Engineers 2 through Steam and offers to save your pending changes first.
 

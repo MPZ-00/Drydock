@@ -182,6 +182,25 @@ public partial class MainWindow : Window
             OnAmountCommit(sender, e);
     }
 
+    async void OnStateCommit(object sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: RowViewModel { CanEditState: true, Stack: { } stack } row } box || box.Text == row.State)
+            return;
+        if (_vm.States[row.Item].TryParse(box.Text, out var value))
+            await _vm.ApplyAsync(new SetState(row.Inventory, stack, value));
+        else
+            _vm.ShowEditError($"'{box.Text}' is not a value.");
+        // a refused or unchanged value leaves the row as it was, typed text included
+        if (box.DataContext is RowViewModel now)
+            box.SetCurrentValue(TextBox.TextProperty, now.State);
+    }
+
+    void OnStateKey(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+            OnStateCommit(sender, e);
+    }
+
     void OnCopyRows(object sender, System.Windows.Input.ExecutedRoutedEventArgs e)
     {
         CopyText(_vm.CopyRows(RowList.SelectedItems.OfType<RowViewModel>()));

@@ -10,6 +10,20 @@ public sealed record StateInfo(decimal Max, bool WholeNumbers, bool Percent)
     public string Describe(decimal value) => Percent
         ? (value / Max * 100).ToString("0", CultureInfo.InvariantCulture) + "%"
         : $"{value.ToString("0", CultureInfo.InvariantCulture)}/{Max.ToString("0", CultureInfo.InvariantCulture)}";
+
+    /// <summary>Reads what <see cref="Describe"/> shows, "50%" or "7/30", or just the number.</summary>
+    public bool TryParse(string text, out decimal value)
+    {
+        text = text.Trim();
+        var suffix = Percent ? "%" : $"/{Max.ToString("0", CultureInfo.InvariantCulture)}";
+        if (text.EndsWith(suffix, StringComparison.Ordinal))
+            text = text[..^suffix.Length];
+        if (!Amounts.TryParse(text, out value))
+            return false;
+        if (Percent)
+            value = value / 100 * Max;
+        return true;
+    }
 }
 
 /// <param name="Edit">The pending edit behind this row, to revert it. Null for unchanged rows.</param>
@@ -18,7 +32,7 @@ public sealed record StateInfo(decimal Max, bool WholeNumbers, bool Percent)
 public sealed record RowViewModel(
     Guid Item, string Name, string AmountText, string MassText, string? State,
     bool CanEditAmount, int? Stack, bool IsChanged, bool IsRemoved, Edit? Edit,
-    bool IsNew = false, string Key = "", string? Icon = null, int Inventory = 0, string? Slot = null)
+    bool IsNew = false, string Key = "", string? Icon = null, int Inventory = 0, string? Slot = null, bool CanEditState = false)
 {
     public string Status => IsRemoved ? "removed" : IsNew ? "new" : IsChanged ? "edited" : "";
 
@@ -51,8 +65,12 @@ public sealed record InventoryViewModel(
             if (row.Stack is { } stack)
             {
                 var removal = mine.OfType<RemoveStack>().FirstOrDefault(r => r.Stack == stack);
-                rows.Add(new RowViewModel(row.Item, row.Name, Amounts.Format(row.Amount), Kg(row.Mass), row.State,
-                    CanEditAmount: false, stack, IsChanged: removal != null, IsRemoved: removal != null, removal));
+                var charge = mine.OfType<SetState>().FirstOrDefault(s => s.Stack == stack);
+                var known = states?.GetValueOrDefault(row.Item);
+                var state = charge == null ? row.State : known?.Describe(charge.Value) ?? charge.Value.ToString(CultureInfo.InvariantCulture);
+                rows.Add(new RowViewModel(row.Item, row.Name, Amounts.Format(row.Amount), Kg(row.Mass), state,
+                    CanEditAmount: false, stack, IsChanged: removal != null || charge != null, IsRemoved: removal != null, (Edit?)removal ?? charge,
+                    CanEditState: removal == null && known != null && row.State != null));
                 continue;
             }
             var set = mine.OfType<SetTotal>().FirstOrDefault(s => s.Item == row.Item);

@@ -23,6 +23,13 @@ public sealed class SaveEditor(SaveArchive archive, ItemCatalog? catalog = null)
         Add(field.Start, field.End, ItemCodec.Amount(amount));
     }
 
+    /// <summary>Set a stack's charge or ammo, leaving the stack where it is.</summary>
+    public void SetState(IStackState codec, ItemStack stack, decimal value)
+    {
+        var field = codec.ValueField(stack);
+        Add(field.Start, field.End, codec.EncodeValue(stack, value));
+    }
+
     public void Remove(Inventory inventory, ItemStack stack)
     {
         Add(stack.Field.Start, stack.Field.End, []);

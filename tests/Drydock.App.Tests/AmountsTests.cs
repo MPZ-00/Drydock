@@ -37,8 +37,55 @@ public class AmountsTests
     public void Garbage_is_refused(string text) => Assert.False(Amounts.TryParse(text, out _));
 }
 
+public class StateInfoTests
+{
+    static readonly StateInfo Charge = new(1, WholeNumbers: false, Percent: true), Ammo = new(30, WholeNumbers: true, Percent: false);
+
+    [Theory]
+    [InlineData("100", 1)]
+    [InlineData("100%", 1)]
+    [InlineData(" 12.5 % ", 0.125)]
+    public void Charge_is_typed_as_a_percent(string text, double expected)
+    {
+        Assert.True(Charge.TryParse(text, out var value));
+        Assert.Equal((decimal)expected, value);
+    }
+
+    [Theory]
+    [InlineData("7", 7)]
+    [InlineData("7/30", 7)]
+    public void Ammo_is_typed_with_or_without_the_magazine_size(string text, double expected)
+    {
+        Assert.True(Ammo.TryParse(text, out var value));
+        Assert.Equal((decimal)expected, value);
+    }
+
+    [Fact]
+    public void Other_text_is_refused()
+    {
+        Assert.False(Charge.TryParse("full", out _));
+        Assert.False(Charge.TryParse("", out _));
+        Assert.False(Ammo.TryParse("7%", out _));
+        Assert.False(Ammo.TryParse("7/20", out _));
+    }
+}
+
 public class InventoryViewModelTests
 {
+    [Fact]
+    public void A_charge_edit_shows_in_its_row_and_can_be_reverted()
+    {
+        var loaded = View(new RowView(Cell, "Power Cell", 1, 5, 0, "30%"), new RowView(Cell, "Power Cell", 1, 5, 1, "30%"), new RowView(Cell, "Power Cell", 1, 5, 2, null));
+        var states = new Dictionary<Guid, StateInfo> { [Cell] = new(1, false, true) };
+        var edit = new SetState(7, 1, 1);
+        var vm = InventoryViewModel.Build(loaded, loaded, [edit, new RemoveStack(7, 0)], [], Name, states);
+
+        Assert.Equal(["30%", "100%", null], vm.Rows.Select(r => r.State));
+        Assert.Equal("edited", vm.Rows[1].Status);
+        Assert.Equal(edit, vm.Rows[1].Edit);
+        Assert.Equal([false, true, false], vm.Rows.Select(r => r.CanEditState));
+    }
+
     static readonly Guid Iron = Guid.NewGuid(), Cell = Guid.NewGuid();
 
     static InventoryView View(params RowView[] rows) => new(7, "Aquila/Cargo", "Cargo", "main", 10, 100, rows.Length, 5, rows);

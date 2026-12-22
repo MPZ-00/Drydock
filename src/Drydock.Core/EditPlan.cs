@@ -9,6 +9,9 @@ public sealed record SetTotal(int Inventory, Guid Item, decimal Amount) : Edit(I
 /// <summary>Remove one stack of an item with state, by its index in the loaded inventory.</summary>
 public sealed record RemoveStack(int Inventory, int Stack) : Edit(Inventory);
 
+/// <summary>Set the charge or ammo of one stack, by its index in the loaded inventory.</summary>
+public sealed record SetState(int Inventory, int Stack, decimal Value) : Edit(Inventory);
+
 public sealed record AddStacks(int Inventory, Guid Item, int Count, StackState State) : Edit(Inventory);
 
 public abstract record StackState;
@@ -46,8 +49,12 @@ public sealed class EditPlan(World world)
             case RemoveStack remove:
                 var stack = Stack(remove.Inventory, remove.Stack);
                 RequireState(stack.Definition);
+                _edits.RemoveAll(e => e is SetState s && s.Inventory == remove.Inventory && s.Stack == remove.Stack);
                 if (!_edits.Contains(remove))
                     _edits.Add(remove);
+                break;
+            case SetState set:
+                ApplyState(set);
                 break;
             case AddStacks add:
                 ApplyAdd(add);
@@ -68,6 +75,22 @@ public sealed class EditPlan(World world)
         if (set.Amount != LoadedTotal(set.Inventory, set.Item))
             _edits.Add(set);
     }
+
+    void ApplyState(SetState set)
+    {
+        var stack = Stack(set.Inventory, set.Stack);
+        RequireState(stack.Definition);
+        if (_edits.Contains(new RemoveStack(set.Inventory, set.Stack)))
+            throw new ArgumentException("this stack is being removed, revert that first.");
+        var codec = Codec(stack);
+        codec.EncodeValue(stack, set.Value);
+        _edits.RemoveAll(e => e is SetState s && s.Inventory == set.Inventory && s.Stack == set.Stack);
+        if (set.Value != codec.Value(stack))
+            _edits.Add(set);
+    }
+
+    IStackState Codec(ItemStack stack) =>
+        StackStates.For(World.Content, stack) ?? throw new NotSupportedException("this stack's state can't be set.");
 
     void ApplyAdd(AddStacks add)
     {
@@ -138,6 +161,10 @@ public sealed class EditPlan(World world)
                 case RemoveStack remove:
                     editor.Remove(inventory, inventory.Items[remove.Stack]);
                     break;
+                case SetState set:
+                    var stack = inventory.Items[set.Stack];
+                    editor.SetState(Codec(stack), stack, set.Value);
+                    break;
                 case AddStacks add:
                     var bytes = add.State switch
                     {
@@ -199,7 +226,18 @@ public sealed class EditPlan(World world)
             if (total != set.Amount)
                 return $"{World.Ref(World.Inventories[set.Inventory])} should hold {set.Amount} {Name(set.Item)}, the built save has {total}.";
         }
-        var stateful = _edits.Where(e => e is not SetTotal)
+        foreach (var set in _edits.OfType<SetState>())
+        {
+            var item = Stack(set.Inventory, set.Stack).Definition;
+            // stacks before it may be gone, added ones go to the end
+            int nth = World.Inventories[set.Inventory].Items.Take(set.Stack)
+                .Where((s, i) => s.Definition == item && !_edits.Contains(new RemoveStack(set.Inventory, i))).Count();
+            var stack = built.Inventories[set.Inventory].Items.Where(s => s.Definition == item).ElementAtOrDefault(nth);
+            // saves keep 6 decimal places
+            if (stack == null || StackStates.For(built.Content, stack) is not { } codec || codec.Value(stack) != decimal.Round(set.Value, 6))
+                return $"{World.Ref(World.Inventories[set.Inventory])} has a {Name(item)} whose charge or ammo didn't come out as set.";
+        }
+        var stateful = _edits.Where(e => e is RemoveStack or AddStacks)
             .Select(e => (e.Inventory, Item: e is AddStacks a ? a.Item : Stack(e.Inventory, ((RemoveStack)e).Stack).Definition))
             .Distinct();
         foreach (var (inv, item) in stateful)

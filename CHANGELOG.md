@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Charge of power cells and modules and ammo of guns can be typed right in the row, no more removing a cell to add a full one
 - Rifle and Pistol Magazine and the Gatling Ammo Box have their picture, and the rifle no longer shows its magazine's
 
 ## 0.4.0 (2026-12-11)

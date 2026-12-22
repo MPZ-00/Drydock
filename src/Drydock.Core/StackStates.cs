@@ -14,8 +14,13 @@ public interface IStackState
 
     bool WholeNumbers { get; }
 
-    /// <summary>A complete stack encoding (amount 1): <paramref name="template"/> with the value replaced.</summary>
-    byte[] Encode(SaveArchive archive, ItemStack template, decimal value);
+    decimal Value(ItemStack stack);
+
+    /// <summary>The field holding the value.</summary>
+    SerializedField ValueField(ItemStack stack);
+
+    /// <summary>The field's encoding for a value already known to be in range.</summary>
+    byte[] ValueBytes(decimal value);
 }
 
 public static class StackStates
@@ -34,13 +39,24 @@ public static class StackStates
     static SerializedField Field(ItemStack stack, string name) =>
         stack.MetaData?.Member(name) ?? throw new ArgumentException($"the stack has no {name}.");
 
-    static byte[] Replace(SaveArchive archive, ItemStack template, SerializedField field, byte[] value)
+    /// <summary>The bytes to put into the stack's value field.</summary>
+    public static byte[] EncodeValue(this IStackState codec, ItemStack stack, decimal value)
     {
+        CheckRange(codec, stack, value);
+        var field = codec.ValueField(stack);
+        var bytes = codec.ValueBytes(value);
+        if (bytes.Length != field.End - field.Start)
+            throw new InvalidOperationException("The value's encoding has a different size than the save's.");
+        return bytes;
+    }
+
+    /// <summary>A complete stack encoding (amount 1): <paramref name="template"/> with the value replaced.</summary>
+    public static byte[] Encode(this IStackState codec, SaveArchive archive, ItemStack template, decimal value)
+    {
+        var encoded = codec.EncodeValue(template, value);
         var bytes = archive.MainChunk[template.Field.Start..template.Field.End];
         ItemCodec.Amount(1).CopyTo(bytes, template.Amount.Start - template.Field.Start);
-        if (value.Length != field.End - field.Start)
-            throw new InvalidOperationException("The value's encoding has a different size than the save's.");
-        value.CopyTo(bytes, field.Start - template.Field.Start);
+        encoded.CopyTo(bytes, codec.ValueField(template).Start - template.Field.Start);
         return bytes;
     }
 
@@ -62,13 +78,13 @@ public static class StackStates
         public decimal Max(ItemStack stack) => 1;
 
         public string Describe(ItemStack stack) =>
-            (Convert.ToDecimal(Field(stack, "FillRatio").Value, CultureInfo.InvariantCulture) * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
+            (Value(stack) * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
 
-        public byte[] Encode(SaveArchive archive, ItemStack template, decimal value)
-        {
-            CheckRange(this, template, value);
-            return Replace(archive, template, Field(template, "FillRatio"), ItemCodec.Fixed(value));
-        }
+        public decimal Value(ItemStack stack) => Convert.ToDecimal(ValueField(stack).Value, CultureInfo.InvariantCulture);
+
+        public SerializedField ValueField(ItemStack stack) => Field(stack, "FillRatio");
+
+        public byte[] ValueBytes(decimal value) => ItemCodec.Fixed(value);
     }
 
     /// <summary>Guns: Ammo as an Int32, the full magazine from the ammo definition of the gun's projectile.</summary>
@@ -83,7 +99,7 @@ public static class StackStates
 
         public string Describe(ItemStack stack)
         {
-            var ammo = Convert.ToInt32(Field(stack, "Ammo").Value, CultureInfo.InvariantCulture);
+            var ammo = Value(stack);
             try
             {
                 return $"{ammo}/{Max(stack)}";
@@ -94,12 +110,15 @@ public static class StackStates
             }
         }
 
-        public byte[] Encode(SaveArchive archive, ItemStack template, decimal value)
+        public decimal Value(ItemStack stack) => Convert.ToInt32(ValueField(stack).Value, CultureInfo.InvariantCulture);
+
+        public SerializedField ValueField(ItemStack stack) => Field(stack, "Ammo");
+
+        public byte[] ValueBytes(decimal value)
         {
-            CheckRange(this, template, value);
             var bytes = new byte[4];
             BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)value);
-            return Replace(archive, template, Field(template, "Ammo"), bytes);
+            return bytes;
         }
     }
 }
